@@ -21,7 +21,10 @@ def search_notes(handler, conn, index_path, query, *, open_index=None):
         open_index = NoteIndex
     with open_index(Path(index_path)) as index:
         result = index.search(text.strip(), viewer=str(user['id']), offset=offset, limit=limit)
+        from ink.candidates import search
+        candidates = search(index, str(user['id']), text, limit, offset)
         return {
+            'possibleInk': candidates,
             'total': result.total,
             'hits': [
                 {'id': h.note_id, 'revision': h.revision_id, 'kind': h.kind, 'snippet': h.snippet,

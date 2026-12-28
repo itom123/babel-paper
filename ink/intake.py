@@ -10,7 +10,10 @@ from .recognise import invoke, recognise
 
 def recognise_page(ink, language):
     from notes import Reading
-    text = '\n'.join(recognise((s.points for s in line), language, 2540 / 226) for line in ink.rows if line)
+    rows = ink.rows
+    if sorted(id(s) for s in ink.strokes) != sorted(id(s) for line in rows for s in line):
+        raise ValueError('Row segmentation changed the strokes')
+    text = '\n'.join(recognise((s.points for s in line), language) for line in rows if line)
     if not text.strip():
         raise ValueError('No readable strokes')
     return Reading(text, 'windows-ink', '1', language)
@@ -25,6 +28,7 @@ def read_waiting(index, owner, language, limit):
         try:
             reading = recognise_page(page, language)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            index.ink_failed(owner, page.digest)
             held += 1
             continue
         index.add_reading(owner, page.digest, reading)
