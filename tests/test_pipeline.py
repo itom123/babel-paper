@@ -31,6 +31,12 @@ class Pipeline(unittest.TestCase):
         buf = io.BytesIO()
         write_blocks(buf, blocks)
         self.assertEqual(transcribe(buf.getvalue(), 'ja'), '三')
+        from notes.readers import chosen, read_page
+        from notes.strokes import pack, unpack
+        from ink.intake import recognise_page
+        scene = read_page(chosen('auto'), {'ink': sample()})
+        ink = unpack(*pack(scene.drawn))
+        self.assertEqual(recognise_page(ink, 'zh-Hans').text, '三')
 
     def test_handwriting_to_private_search(self):
         with tempfile.TemporaryDirectory() as temp, sqlite3.connect(':memory:') as library:
