@@ -233,6 +233,13 @@ class Changes(IdentityCase):
         self.file(name, "pdf", pdf("one"), LONG_AGO + 100)
         self.assertEqual(self.said(name), ("absent", ()))
 
+    def test_a_read_refuses_another_state_than_the_one_that_was_asked_for(self):
+        path, size = self.tablet.root / f"{self.pdf('one')}.pdf", len(pdf("one"))
+        self.assertEqual(identity._read(path, "pdf", size, LONG_AGO), (digest(pdf("one")), True))
+        for other in ((size + 1, LONG_AGO), (size, LONG_AGO + 100)):
+            with self.subTest(other), self.assertRaises(identity.Changed):
+                identity._read(path, "pdf", *other)
+
     def test_a_file_that_is_exchanged_during_the_read_is_not_recorded(self):
         name = self.pdf("one")
 
