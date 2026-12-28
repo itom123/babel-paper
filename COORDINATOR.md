@@ -4,6 +4,17 @@
 
 Use one row per outcome. [x] means evidence exists for precisely the named step. [ ] means work or verification remains. A recipe, successful import, upstream badge or passing CI is not a hardware result. Update the evidence and the remaining step in the same change. Put private evidence in the operator log, never in issues.
 
+## Completed host work
+
+See the [verification record](docs/VERIFICATION.md). The open gates below require a separate decision or more evidence, not another automatic installation.
+
+- [x] Build the offline full-size device planner, dependency checks, three palette profiles and stock-first recovery runbook. [Device](docs/DEVICE.md)
+- [x] Verify the two regional font collections, inspect glyph coverage and provide opt-in reading styles and a generated proof. In the Linux KOReader build, across 14 sizes, the Japanese proof went from 19 prohibited line starts to zero. Ruby spacing became even. The English control stayed pixel-identical. [CJK](docs/CJK.md)
+- [x] Run the combined host suite with Library dependencies, rmscene and Windows Ink: 339 passed, two conditional checks skipped (no external page fixtures and the missing-parser fallback).
+- [x] Test a read-only OPDS bridge and owner-scoped acquisition against synthetic Library data. [OPDS](docs/LIBRARY.md)
+- [x] Build the local index, separate candidate search, owner-only book-link adapter and selective Markdown export. Check repeat intake without duplicate reads. [Notes](docs/NOTES.md)
+- [x] Register independent scheduled Windows tasks for snapshot intake and private handwriting candidates. No live Library endpoint or publication control has been enabled.
+
 ## Dispatch
 
 | Track | Branch prefix | Dependencies | Gate to clear next |
