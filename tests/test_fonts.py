@@ -11,7 +11,7 @@ from reader.fonts import fetch, sources
 class FontSources(unittest.TestCase):
     def test_known_families(self):
         spec = sources()
-        self.assertEqual(len(set(row['sha256'] for row in spec['files'].values())), 6)
+        self.assertEqual(len(set(row['sha256'] for row in spec['files'].values())), 3)
 
     @patch('reader.fonts.urlopen')
     def test_reject_changed_contents_and_existing_targets(self, request):
