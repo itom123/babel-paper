@@ -1,0 +1,36 @@
+body {
+    font-family: "Noto Serif CJK KR", "Noto Sans CJK SC" !important;
+    line-height: 1.7;
+    -cr-hint: cjk-tailored;
+}
+body * {
+    font-family: inherit !important;
+}
+body p {
+    text-indent: 1em;
+}
+body :is(rt, rubyBox[T=rt]) {
+    font-size: 50%;
+    white-space: nowrap;
+}
+body :is(pre, code, kbd, samp, tt) {
+    font-family: monospace !important;
+}
+body :is(address, cite, dfn, em, i, var) {
+    font-style: normal !important;
+}
+body em {
+    font-weight: bold;
+}
+body p[_^="　"] {
+    text-indent: 0 !important;
+}
+body [lang]:not([lang|="zh"], [lang|="ja"], [lang|="ko"]) {
+    font-family: serif !important;
+    -cr-only-if: inline;
+    line-height: 1;
+}
+body [lang]:not([lang|="zh"], [lang|="ja"], [lang|="ko"]) :is(cite, dfn, em, i, var), body [lang]:not([lang|="zh"], [lang|="ja"], [lang|="ko"]):is(cite, dfn, em, i, var) {
+    font-style: italic !important;
+    font-weight: inherit;
+}

@@ -1,0 +1,6 @@
+body {
+    word-break: keep-all;
+}
+:is([lang|="zh"], [lang|="ja"]) body, :is([lang|="zh"], [lang|="ja"]) {
+    word-break: normal;
+}
