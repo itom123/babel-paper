@@ -12,7 +12,7 @@ def allowed(name, mode, content):
     path = Path(name)
     if mode not in ('100644', '100755') or len(content) > 512000 or b'\0' in content or SECRET.search(content):
         return False
-    if name in ('.gitignore', '.gitattributes'):
+    if name in ('.gitignore', '.gitattributes', 'device/.gitignore'):
         return True
     return path.suffix.lower() in ALLOWED and not any(x.startswith('.') and x != '.github' for x in path.parts)
 
