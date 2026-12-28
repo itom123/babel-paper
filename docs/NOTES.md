@@ -1,0 +1,175 @@
+# Private tablet notes
+
+`notes/` reads typed text, highlights and handwriting from a snapshot of a reMarkable tablet. It keeps them in a private search index on this computer. It does not use the network.
+
+It needs Python 3.12 or later and no other package. `rmscene` is optional.
+
+## Rules
+
+1. The snapshot is only read.
+2. Nothing is deleted. A changed page gets a new revision and the old revision stays. The database refuses each deletion. To remove all notes, delete the index file.
+3. Only the owner sees a note. There is no public setting.
+4. A page that cannot be read stays in the list with a reason. Its last readable text stays in search.
+5. The program reads what the tablet shows. It leaves out hidden layers, erased ink, deleted text and the bin.
+6. Reports contain ids and reasons. They contain no titles and no note text.
+
+## Use
+
+Put the index on a local disk, outside each Git checkout. The program refuses other places.
+
+```
+set BABEL_NOTES_INDEX=<private folder>\notes.sqlite3
+set BABEL_NOTES_OWNER=<account id>
+python -m notes scan <snapshot folder>
+python -m notes status
+python -m notes search 手写 笔记
+python -m notes documents
+python -m notes pages <document id>
+```
+
+Each command writes JSON. `python -m notes --help` lists all commands.
+
+`scan` has these options:
+
+| Option | Use |
+|---|---|
+| `--source NAME` | Name the tablet. Use a different name for each tablet of one owner. |
+| `--part` | The folder holds only some documents. No document is marked as missing. |
+| `--full` | Read all pages again. Accept this folder as the truth, also where a document is older. |
+| `--reader NAME` | `auto`, `builtin` or `rmscene`. |
+
+A second scan of an unchanged folder opens no page files and writes nothing. If a document in the folder is older than the one in the index, the newer one stays, and no document is marked as missing.
+
+## Use from the library
+
+```python
+from notes import NoteIndex, Reading, scan
+
+with NoteIndex(path, write=True) as index:
+    report = scan(index, folder, owner=str(user["id"]))
+
+with NoteIndex(path) as index:
+    found = index.search("手写 笔记", viewer=str(user["id"]), kinds=("typed", "ink"), limit=20, offset=0)
+```
+
+- Open one `NoteIndex` for each thread or request. Without `write=True` it cannot change the file.
+- `viewer` and `owner` are the id of the signed-in account, as text. Always take them from the session. An empty value, a number, or a name such as `public` or `guest` raises `NotAllowed`.
+- `found.total` is the number of notes. `found.hits` holds one part of them.
+- `hit.marks` gives the places of the found words in `hit.snippet`. The text is plain text: escape it before you put it on a page.
+- `hit.origin` is `tablet`, `machine` or `person`.
+- `hit.source_page` is the page of the PDF, from 1. It is empty for a notebook and for an inserted page.
+- `index.page(revision_id, viewer=...)` gives all notes of one revision. `index.note(note_id, viewer=...)` gives one note.
+
+`note_id` stays the same when the text of the note changes. `revision_id` changes with each change of the page file. A new index gives the same ids.
+
+A document belongs to the first account that scans it. For another account it is reported and skipped.
+
+## Search
+
+All words must be in the same note. Chinese, Japanese and Korean words of 1 or 2 characters work. A Latin word matches from its start. Case, accents, full width and half width make no difference. Spaces that a program puts between Chinese or Japanese characters make no difference.
+
+`words.py` holds all folding rules. To change them, change `FOLDING` too. The next scan then renews the search words.
+
+## Sharing
+
+```
+python -m notes share <revision id> <reader account id>
+python -m notes withdraw <revision id> <reader account id>
+```
+
+- A share is for one revision of one page and one reader.
+- It covers the text that is there at that moment. A later change, a later reading of the ink and a later correction stay private until the owner shares again.
+- The reader sees the title and the page number of that moment. The reader does not see the folder or the ink.
+- A share of a newer revision replaces the older share of that page.
+- When the page leaves the tablet, the reader sees nothing.
+
+## Pages and formats
+
+| Format | Typed text | Highlights | Ink |
+|---|---|---|---|
+| Version 6 | Yes | Yes | Yes |
+| Versions 5 and 3 | They have none | From the `.highlights` list | Yes |
+| Other | Pending | Pending | Pending |
+
+The page list comes from `cPages`, then from `pages`. A page that only `pages` names comes last. If no list names a page, the program uses the page files. A notebook needs no PDF and no EPUB.
+
+With `rmscene`, `auto` uses it for version 6. If it cannot read a part of a page, the program tries the built-in reader and keeps the result that loses less. `rmscene` drops such parts without an error, so the program counts them and marks the page as `partial`. The program also stops its log messages, because they can contain note text.
+
+## Ink
+
+```python
+for ink in index.waiting_ink(owner=account, document=None, limit=50):
+    index.add_reading(account, ink.digest, recognize(ink))
+```
+
+`recognize` takes an `Ink` and gives a `Reading(text, engine, engine_version, language, confidence)`. If it fails, call `index.ink_failed(account, ink.digest)`: the ink then goes to the end of the line.
+
+- `ink.rows` holds the rows from top to bottom. `stroke.points` holds `(x, y)` pairs.
+- There are 226 units in an inch. `x` is 0 at the centre of the page. `y` is 0 at the top and grows downward.
+- `ink.digest` depends only on the strokes. A reading stays when only the typed text of the page changes.
+- The text of a person wins over each reading of a program. `index.readings(digest, owner=...)` lists all of them with their source.
+
+To use a program that runs apart from this one:
+
+1. `python -m notes ink out <private folder>` writes one JSON file for each waiting ink. The files contain handwriting: delete them when you are done.
+2. Read them with a local program.
+3. `python -m notes ink in <file>` takes in the results:
+
+```json
+{"format": "babel-paper-readings/1", "engine": "name", "engine_version": "1.0", "language": "ko",
+ "readings": [{"ink": "<digest>", "input_sha256": "<SHA-256 of the JSON file>", "text": "...", "confidence": 0.9, "made_at": "2026-01-01T12:00:00+00:00"}]}
+```
+
+The engine, its version and `input_sha256` are necessary. A reading of a file that was not handed out is refused.
+
+`python -m notes ink write <digest>` takes your own text from standard input.
+
+## Markdown for Obsidian
+
+```
+python -m notes export on <document id> <folder>
+python -m notes export run
+python -m notes export off <document id>
+```
+
+Nothing is written before `export on`. Each document gets one file. `export run` writes only pages between their `babel-page` marks.
+
+- Text outside the marks stays as it is.
+- If you change a page between its marks, the program does not write that page again.
+- If you remove a page or delete the file, it does not come back. Use `export on` again to start new.
+- If you move or rename the file in the folder, the program finds it.
+- If the marks are damaged, the program leaves the file alone and tells you.
+- Note text cannot load pictures, run code or hide other text in the vault.
+
+The folder must be on a local disk, outside a Git checkout, and apart from the index and the snapshot. Another program does the WebDAV sync.
+
+## Tests
+
+```
+python -B -m unittest discover -s tests -p "test_notes*.py"
+```
+
+The tests make their own files in the temporary folder. Without `rmscene` its tests are skipped. To run them, use a separate environment:
+
+```
+python -m venv .venv-notes
+.venv-notes\Scripts\python -m pip install rmscene==0.8.0
+.venv-notes\Scripts\python -B -m unittest discover -s tests -p "test_notes*.py"
+```
+
+`BABEL_NOTES_PAGES=<folder>` compares both readers on the version 6 files of a folder. It prints file names only.
+
+## Not done
+
+- Versions 5 and 3 are tested only with made-up files. Their layout agrees with the public parsers `rmrl` and `remarks`, but the sign for a hidden layer in an old page is not confirmed. Check one old page with a hidden layer before you share old pages.
+- Landscape pages: the strokes come as the tablet stores them. They are not turned.
+- A highlight that is drawn by hand has no text. `status` counts these pages.
+- Traditional and simplified characters are different characters in search.
+- `ink.rows` finds rows by their height. Columns and drawings can give wrong rows.
+- The program cannot see that a page file ends too early if it ends exactly between two blocks.
+- Tags of the tablet are not read.
+- The index is not encrypted. The program checks accounts, and Windows protects the file.
+
+## Credit
+
+The built-in reader follows the format as `rmscene` 0.8.0 reads it. `rmscene` is Copyright (c) 2023 Rick Lupton, MIT licence. The line heights for ink beside typed text come from `rmc` by the same author.

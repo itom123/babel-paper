@@ -1,0 +1,17 @@
+{
+  "commit": "9b0f1436e455d902de067a2501422e5dc71ad16b",
+  "files": {
+    "license": {
+      "path": "Serif/LICENSE",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+    },
+    "Regular": {
+      "path": "Serif/OTC/NotoSerifCJK-Regular.ttc",
+      "sha256": "5d9c31a059600193c9d7968a998bde886ccdc77e934006ad243b41794c496a7d"
+    },
+    "Bold": {
+      "path": "Serif/OTC/NotoSerifCJK-Bold.ttc",
+      "sha256": "1505ee3b9c0890fae6302ee0e9c6fd74d690f4a55a6ace1d9944f3f6352d622d"
+    }
+  }
+}

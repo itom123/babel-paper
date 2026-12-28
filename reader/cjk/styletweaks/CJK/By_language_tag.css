@@ -1,0 +1,68 @@
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) * {
+    font-family: inherit !important;
+}
+[lang|="zh"] {
+    -cr-only-if: -inline;
+    font-family: "Noto Serif CJK SC", "Noto Sans CJK SC" !important;
+    line-height: 1.7;
+    -cr-hint: cjk-tailored;
+}
+[lang^="zh-hant" i], [lang^="zh-tw" i] {
+    -cr-only-if: -inline;
+    font-family: "Noto Serif CJK TC", "Noto Sans CJK SC" !important;
+    line-height: 1.7;
+    -cr-hint: cjk-tailored;
+}
+[lang^="zh-hk" i], [lang^="zh-mo" i], [lang^="zh-hant-hk" i], [lang^="zh-hant-mo" i] {
+    -cr-only-if: -inline;
+    font-family: "Noto Serif CJK HK", "Noto Sans CJK SC" !important;
+    line-height: 1.7;
+    -cr-hint: cjk-tailored;
+}
+[lang|="ja"] {
+    -cr-only-if: -inline;
+    font-family: "Noto Serif CJK JP", "Noto Sans CJK SC" !important;
+    line-height: 1.8;
+    line-break: strict;
+    -cr-hint: cjk-tailored;
+}
+[lang|="ko"] {
+    -cr-only-if: -inline;
+    font-family: "Noto Serif CJK KR", "Noto Sans CJK SC" !important;
+    line-height: 1.7;
+    -cr-hint: cjk-tailored;
+}
+[lang|="zh"] p, p[lang|="zh"] {
+    text-indent: 2em;
+}
+:is([lang|="ja"], [lang|="ko"]) p, p:is([lang|="ja"], [lang|="ko"]) {
+    text-indent: 1em;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) :is(rt, rubyBox[T=rt]) {
+    font-size: 50%;
+    white-space: nowrap;
+}
+[lang|="ja"] :is(rt, rubyBox[T=rt]) {
+    line-height: 0.75;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) :is(pre, code, kbd, samp, tt) {
+    font-family: monospace !important;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) :is(address, cite, dfn, em, i, var) {
+    font-style: normal !important;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) em {
+    font-weight: bold;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) p[_^="　"] {
+    text-indent: 0 !important;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) [lang]:not([lang|="zh"], [lang|="ja"], [lang|="ko"]) {
+    font-family: serif !important;
+    -cr-only-if: inline;
+    line-height: 1;
+}
+:is([lang|="zh"], [lang|="ja"], [lang|="ko"]) [lang]:not([lang|="zh"], [lang|="ja"], [lang|="ko"]) :is(cite, dfn, em, i, var), :is([lang|="zh"], [lang|="ja"], [lang|="ko"]) [lang]:not([lang|="zh"], [lang|="ja"], [lang|="ko"]):is(cite, dfn, em, i, var) {
+    font-style: italic !important;
+    font-weight: inherit;
+}
