@@ -161,6 +161,7 @@ python -m venv .venv-notes
 
 ## Not done
 
+- Versions 5 and 3 are tested only with made-up files. Their layout agrees with the public parsers `rmrl` and `remarks`, but the sign for a hidden layer in an old page is not confirmed. Check one old page with a hidden layer before you share old pages.
 - Landscape pages: the strokes come as the tablet stores them. They are not turned.
 - A highlight that is drawn by hand has no text. `status` counts these pages.
 - Traditional and simplified characters are different characters in search.
