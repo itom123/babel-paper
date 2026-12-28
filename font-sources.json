@@ -1,0 +1,29 @@
+{
+  "commit": "9b0f1436e455d902de067a2501422e5dc71ad16b",
+  "files": {
+    "jp": {
+      "path": "Serif/OTF/Japanese/NotoSerifCJKjp-Regular.otf",
+      "sha256": "d9854c7a8ef170b5a7932558856fd64eb8de0b007cd823fed6f9f514ad2803d3"
+    },
+    "kr": {
+      "path": "Serif/OTF/Korean/NotoSerifCJKkr-Regular.otf",
+      "sha256": "77b4b741f864d27f15e90f275b17106dde90b2ad28f82bab72dc95805db5fb42"
+    },
+    "sc": {
+      "path": "Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-Regular.otf",
+      "sha256": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca"
+    },
+    "tc": {
+      "path": "Serif/OTF/TraditionalChinese/NotoSerifCJKtc-Regular.otf",
+      "sha256": "234301038e76e7c35c43113785024700c4e4fe7bdce1d1fbbc42fca7e6683798"
+    },
+    "hk": {
+      "path": "Serif/OTF/TraditionalChineseHK/NotoSerifCJKhk-Regular.otf",
+      "sha256": "e687d5674d83acf62d1264da5d002c5401363418abb98dca0836d38d88953708"
+    },
+    "license": {
+      "path": "Serif/LICENSE",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+    }
+  }
+}
