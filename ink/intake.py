@@ -25,6 +25,7 @@ def read_waiting(index, owner, language, limit):
         try:
             reading = recognise_page(page, language)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            index.ink_failed(owner, page.digest)
             held += 1
             continue
         index.add_reading(owner, page.digest, reading)
