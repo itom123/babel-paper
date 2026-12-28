@@ -1,0 +1,156 @@
+[
+  {
+    "source": "asivery/xovi",
+    "branch": "master",
+    "fork": "bp-xovi",
+    "observed": "2b99649f5e4fd6288be7792a8570bd16418adb70",
+    "license": "LGPL-3.0"
+  },
+  {
+    "source": "asivery/rm-xovi-extensions",
+    "branch": "master",
+    "fork": "bp-rm-xovi-extensions",
+    "observed": "cb685038c0af2881bee6f24ed2ea83b43a0843a4",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "asivery/rm-appload",
+    "branch": "master",
+    "fork": "bp-rm-appload",
+    "observed": "df974a6d641f37492df04013c53df2e5d6403488",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "vellum-dev/vellum",
+    "branch": "main",
+    "fork": "bp-vellum",
+    "observed": "e84555b26a4721d2e3b3d9e3ffc44c31cdbc463a",
+    "license": "MIT"
+  },
+  {
+    "source": "rmitchellscott/reManager",
+    "branch": "main",
+    "fork": null,
+    "observed": "4236b4830992857c5b095d1da69458b069f12aad",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "rmitchellscott/xovi-tripletap",
+    "branch": "main",
+    "fork": "bp-xovi-tripletap",
+    "observed": "7340139c8f2d247ee42d9aac36caa87f181b8413",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "hmenzagh/rmpp-entware",
+    "branch": "main",
+    "fork": "bp-rmpp-entware",
+    "observed": "c411ed091bca9aa909385c71abbed620e4871253",
+    "license": "MIT"
+  },
+  {
+    "source": "FouzR/xovi-extensions",
+    "branch": "main",
+    "fork": "bp-xovi-extensions",
+    "observed": "9976b6e5a25696fb2dc0ffecf507981d71506871",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "rmitchellscott/xovi-qmd-extensions",
+    "branch": "main",
+    "fork": "bp-rmitchellscott-xovi-qmd-extensions",
+    "observed": "53e0067852b1bdde060635a53ff3c5d388ec9323",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "rmitchellscott/xovi-bettertoc",
+    "branch": "main",
+    "fork": "bp-xovi-bettertoc",
+    "observed": "b24a31fd4748d1886d485741a4795dbb80be1728",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "NohamR/xovi-qmd-extensions",
+    "branch": "main",
+    "fork": "bp-nohamr-xovi-qmd-extensions",
+    "observed": "b89244a1d27e099bf778fd685c640a2ab9fd1164",
+    "license": "MIT"
+  },
+  {
+    "source": "ingatellent/xovi-qmd-extensions",
+    "branch": "main",
+    "fork": "bp-ingatellent-xovi-qmd-extensions",
+    "observed": "d8d50987c5b3263d82f6386ed475d3bfa5a87909",
+    "license": "GPL-2.0"
+  },
+  {
+    "source": "StarNumber12046/xovi-qmd-extensions",
+    "branch": "main",
+    "fork": "bp-starnumber12046-xovi-qmd-extensions",
+    "observed": "c5d0972f9a7f77dc0c1479d5b1a4d32fbb1901c4",
+    "license": "MIT"
+  },
+  {
+    "source": "Samarkin/rm-hacks-xovi-qmd",
+    "branch": "master",
+    "fork": null,
+    "observed": "77243fcdd25426667b110f0f8037c6be89d3c19f",
+    "license": "NOASSERTION"
+  },
+  {
+    "source": "asivery/rm-hacks-qmd",
+    "branch": "master",
+    "fork": "bp-rm-hacks-qmd",
+    "observed": "69f905c2747da6bfc6fa79f7c505d43d559acbf2",
+    "license": "MIT"
+  },
+  {
+    "source": "rmitchellscott/rm-librarian",
+    "branch": "main",
+    "fork": "bp-rm-librarian",
+    "observed": "78d4a7973f3900da325242f259d927d4620b04ec",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "koreader/koreader",
+    "branch": "master",
+    "fork": "bp-koreader",
+    "observed": "02980a81c80a74698a30968cd3d2918c66d110aa",
+    "license": "AGPL-3.0"
+  },
+  {
+    "source": "ricklupton/rmscene",
+    "branch": "main",
+    "fork": null,
+    "observed": "d7d86ca3a8ca4965d911886a1660bc8acf654c1a",
+    "license": "MIT"
+  },
+  {
+    "source": "Scrybbling-together/remarks",
+    "branch": "main",
+    "fork": null,
+    "observed": "3799fb941ac0c8d4aa3d827dd4ab219f94721046",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "rmitchellscott/Ephemeris",
+    "branch": "main",
+    "fork": null,
+    "observed": "cf6bf2753e11d61ba43af1b85751bd6c120809f8",
+    "license": "GPL-3.0"
+  },
+  {
+    "source": "j6k4m8/goosepaper",
+    "branch": "master",
+    "fork": null,
+    "observed": "9d2a5d03358cd4243f6f4fc4b3a5ef1e13d6dfd7",
+    "license": "Apache-2.0"
+  },
+  {
+    "source": "zer0trip/rmtemplate",
+    "branch": "master",
+    "fork": "bp-rmtemplate",
+    "observed": "11e289369241966744e1c09d38995223754bde8a",
+    "license": "MIT"
+  }
+]
