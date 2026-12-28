@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import os
@@ -39,7 +40,7 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(recognise_page(ink, 'zh-Hans').text, '三')
 
     def test_handwriting_to_private_search(self):
-        with tempfile.TemporaryDirectory() as temp, sqlite3.connect(':memory:') as library:
+        with tempfile.TemporaryDirectory() as temp, contextlib.closing(sqlite3.connect(':memory:')) as library:
             home = Path(temp)
             src = home / 'tablet'
             document, page = str(uuid4()), str(uuid4())
@@ -51,6 +52,13 @@ class Pipeline(unittest.TestCase):
             with NoteIndex(path, write=True) as index:
                 first = scan(index, src, '7', part=True)
                 self.assertEqual(first.read, 1)
+                from ink.candidates import build, search
+                with patch('ink.candidates.invoke', return_value=['ja', 'zh-Hans']), patch('ink.intake.recognise', return_value='三'):
+                    self.assertEqual(build(index, '7')['candidates'], 2)
+                    self.assertEqual(build(index, '7')['processed'], 0)
+                self.assertEqual(len(search(index, '7', '三')), 1)
+                self.assertEqual(search(index, '8', '三'), [])
+                self.assertEqual(index.search('三', viewer='7').total, 0)
                 with patch('ink.intake.invoke', return_value=['ja']), patch('ink.intake.recognise', return_value='三'):
                     counts = read_waiting(index, '7', 'ja', 5)
                 self.assertEqual(counts['recognised'], 1)
@@ -68,4 +76,5 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(owner['hits'][0]['document'], document)
             self.assertIsNone(owner['hits'][0]['book'])
             handler.require_user.return_value = {'id': 8, 'status': 'active', 'role': 'admin'}
-            self.assertEqual(search_notes(handler, library, path, {'q': '三'}), {'total': 0, 'hits': []})
+            self.assertEqual(owner['possibleInk'], [])
+            self.assertEqual(search_notes(handler, library, path, {'q': '三'}), {'total': 0, 'hits': [], 'possibleInk': []})
