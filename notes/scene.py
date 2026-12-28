@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+import math
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from typing import NamedTuple
+
+from . import words
+
+HIGHLIGHTERS = {5, 18, 23}
+ERASER = 6
+AREA_ERASER = 8
+CELL = 4.0
+FARTHEST = 50_000.0
+MOST_LETTERS = 1_000_000
+MOST_RUBBED = 100.0
+FIRST_LINE = 33.59375
+TOP_ANCHOR = (0, 0xFFFFFFFFFFFE)
+END_ANCHOR = (0, 0xFFFFFFFFFFFF)
+LINE_HEIGHTS = {"heading": 150.0, "bullet": 35.0, "bullet2": 35.0, "checkbox": 35.0, "checked": 35.0}
+STYLES = {0: "plain", 1: "plain", 2: "heading", 3: "bold", 4: "bullet", 5: "bullet2", 6: "checkbox", 7: "checked"}
+COLOURS = {
+    0: "black", 1: "grey", 2: "white", 3: "yellow", 4: "green", 5: "pink", 6: "blue", 7: "red", 8: "grey",
+    9: "highlight", 10: "green", 11: "cyan", 12: "magenta", 13: "yellow",
+}
+Id = tuple[int, int]
+
+
+class Unreadable(Exception):
+    pass
+
+
+class Paragraph(NamedTuple):
+    item: str
+    style: str
+    text: str
+
+
+class Highlight(NamedTuple):
+    item: str
+    text: str
+    colour: str
+    boxes: tuple[tuple[float, float, float, float], ...]
+    start: int | None = None
+    length: int = 0
+
+
+class Drawn(NamedTuple):
+    tool: int
+    width: float
+    points: tuple[tuple[float, float], ...]
+    right: float = 0.0
+    down: float = 0.0
+
+
+@dataclass
+class Scene:
+    format: str
+    reader: str
+    typed: list[Paragraph] = field(default_factory=list)
+    highlights: list[Highlight] = field(default_factory=list)
+    drawn: list[Drawn] = field(default_factory=list)
+    marks: int = 0
+    hidden: int = 0
+    lost: int = 0
+
+
+class Line(NamedTuple):
+    start: Id
+    style: str
+    text: str
+    letters: list[Id]
+
+
+def name_of(item: Id) -> str:
+    return f"{item[0]}:{item[1]}"
+
+
+def colour_of(number: int, rgba: tuple[int, int, int, int] | None = None) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*rgba[:3]) if rgba else COLOURS.get(number, f"colour {number}")
+
+
+def on_page(places: Iterable[tuple[float, ...]]) -> tuple[tuple[float, ...], ...]:
+    found = tuple(places)
+    if not all(math.isfinite(value) and abs(value) < FARTHEST for place in found for value in place):
+        raise Unreadable("a mark is not on the page")
+    return found
+
+
+def drawn(tool: int, width: float, points: Iterable[tuple[float, float]], right: float = 0.0, down: float = 0.0) -> Drawn:
+    on_page([(width, right, down)])
+    return Drawn(tool, width, on_page(points), right, down)
+
+
+def paragraphs(lines: Iterable[Line]) -> list[Paragraph]:
+    return [Paragraph(name_of(line.start), line.style, text) for line in lines if (text := words.clean(line.text))]
+
+
+def anchors(lines: Iterable[Line], top: float, width: float) -> dict[Id, float]:
+    at = top + FIRST_LINE
+    found = {}
+    for line in lines:
+        height = LINE_HEIGHTS.get(line.style, 70.0)
+        wide = sum(32 if ord(char) > 0x2E7F else 16 for char in line.text)
+        rows = max(1, math.ceil(wide / width)) if width > 0 else 1
+        found[line.start] = at
+        for place, letter in enumerate(line.letters):
+            found[letter] = at + height * (rows * place // len(line.letters))
+        at += height * rows
+    return {**found, TOP_ANCHOR: top + FIRST_LINE, END_ANCHOR: at}
+
+
+def rubbed(stroke: Drawn) -> Iterator[tuple[int, int]]:
+    reach = min(max(stroke.width / 2, CELL), MOST_RUBBED)
+    cells = math.ceil(reach / CELL)
+    ends = [(x + stroke.right, y + stroke.down) for x, y in stroke.points]
+    for (x, y), (next_x, next_y) in zip(ends, ends[1:] or ends):
+        steps = min(max(1, math.ceil(math.dist((x, y), (next_x, next_y)) / CELL)), 1000)
+        for step in range(steps + 1):
+            column = round((x + (next_x - x) * step / steps) / CELL)
+            row = round((y + (next_y - y) * step / steps) / CELL)
+            for across in range(-cells, cells + 1):
+                for along in range(-cells, cells + 1):
+                    if math.hypot(across, along) * CELL <= reach:
+                        yield column + across, row + along
+
+
+def without_rubbed(strokes: list[Drawn]) -> list[Drawn]:
+    if not any(stroke.tool == ERASER for stroke in strokes):
+        return strokes
+    gone: set[tuple[int, int]] = set()
+    kept: list[Drawn] = []
+    for stroke in reversed(strokes):
+        if stroke.tool == ERASER:
+            gone.update(rubbed(stroke))
+            continue
+        parts: list[list[tuple[float, float]]] = [[]]
+        for x, y in stroke.points:
+            if (round((x + stroke.right) / CELL), round((y + stroke.down) / CELL)) in gone:
+                parts.append([])
+            else:
+                parts[-1].append((x, y))
+        kept += [stroke._replace(points=tuple(part)) for part in reversed(parts) if part]
+    return kept[::-1]
+
+
+def comes_next(one: Highlight, two: Highlight) -> bool:
+    if one.colour != two.colour:
+        return False
+    if one.start is not None and two.start is not None:
+        return 0 <= two.start - one.start - one.length <= 2
+    maker, _, number = one.item.rpartition(":")
+    if not (one.boxes and two.boxes and number.isdigit()) or two.item != f"{maker}:{int(number) + 1}":
+        return False
+    return 0 < two.boxes[0][1] - one.boxes[-1][1] <= 2 * one.boxes[-1][3]
+
+
+def as_one(parts: list[Highlight]) -> Highlight:
+    text = ""
+    for part in parts:
+        text = words.glue(text, part.text)
+    return parts[0]._replace(text=text, boxes=tuple(box for part in parts for box in part.boxes))
+
+
+def whole_highlights(found: list[Highlight]) -> list[Highlight]:
+    found = [one._replace(text=text) for one in found if (text := words.one_line(one.text))]
+    has_starts = all(one.start is not None for one in found)
+    if has_starts:
+        found.sort(key=lambda one: one.start)
+    groups: list[list[Highlight]] = []
+    for one in found:
+        if groups and comes_next(groups[-1][-1], one):
+            groups[-1].append(one)
+        else:
+            groups.append([one])
+    joined = [as_one(group) for group in groups]
+    if not has_starts:
+        joined.sort(key=lambda one: (one.boxes[0][1], one.boxes[0][0]) if one.boxes else (math.inf, 0.0))
+    seen = Counter()
+    named = []
+    for one in joined:
+        named.append(one._replace(item=one.item + "+" * seen[one.item]))
+        seen[one.item] += 1
+    return named
+
+
+def finished(scene: Scene) -> Scene:
+    scene.highlights = whole_highlights(scene.highlights)
+    scene.marks = sum(stroke.tool in HIGHLIGHTERS for stroke in scene.drawn)
+    writing = [stroke for stroke in scene.drawn if stroke.points and stroke.tool not in HIGHLIGHTERS and stroke.tool != AREA_ERASER]
+    scene.drawn = without_rubbed(writing)
+    return scene
