@@ -16,7 +16,18 @@ class BookLinks(unittest.TestCase):
             INSERT INTO users VALUES(7, 'active', 'shared'),(9, 'active', 'library');
             INSERT INTO items VALUES('item',7,NULL),('second',9,NULL);
             INSERT INTO remarkable_documents VALUES('a','item','double'),('b','second','taken');
+            ALTER TABLE items ADD COLUMN extra TEXT;
         ''')
+
+    def test_no_title_guess_or_ambiguous_legacy_links(self):
+        self.db.execute("INSERT INTO remarkable_documents VALUES('old',NULL,'known')")
+        self.db.execute("UPDATE items SET extra='broken'")
+        self.assertIsNone(book_link(self.db, 9, 'old'))
+        meta = '{"source":"remarkable","remarkable_id":"old"}'
+        self.db.execute('UPDATE items SET extra=?', (meta,))
+        self.assertEqual(book_link(self.db, 9, 'old'), {'itemId': 'second', 'match': 'legacy'})
+        self.db.execute("INSERT INTO items VALUES('third',9,NULL,?)", (meta,))
+        self.assertIsNone(book_link(self.db, 9, 'old'))
 
     def test_grant_is_checked_on_each_read(self):
         self.assertIsNone(book_link(self.db, 7, 'a'))
