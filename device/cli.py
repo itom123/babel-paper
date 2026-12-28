@@ -21,7 +21,8 @@ def show_features(catalog: Catalog, profile: Profile) -> int:
         "Set core": profile.sets["core"],
         "Set full adds": [name for name in profile.sets["full"] if name not in profile.sets["core"]],
     }
-    print(f"{profile.title}\nFirmware {', '.join(profile.firmware)}")
+    builds = [f"{name}{' (staging only)' if build.staging else ''}" for name, build in profile.builds.items()]
+    print(f"{profile.title}\nFirmware {', '.join(builds)}")
     for label, names in groups.items():
         print(f"\n{label}")
         for name in names:
@@ -45,8 +46,17 @@ def show_plan(plan: Plan) -> None:
     print(f"{plan.profile.title}\n{plan.facts.machine}, firmware {plan.facts.firmware}")
     print(f"Recipe: pinned, {plan.catalog.repository} {plan.catalog.commit[:12]}")
     print("Tablet: untested. No one has approved this plan on a tablet.")
+    if plan.exact:
+        print(f"Build: the interface program and Qt {plan.build.qt} are the files of this firmware.")
+    elif plan.facts.firmware in plan.profile.builds and not plan.build.system:
+        print("Build: known only by its version number.")
+    if plan.build.staging:
+        print(f"Staging only. {plan.build.staging}")
+    isolated = [choice for choice in plan.choices if choice.isolated]
     print("\nFeatures")
     for choice in plan.choices:
+        if choice.isolated:
+            continue
         title = {
             SELECTED: choice.feature.title,
             COVERED: f"Covered by {choice.feature.covered_by}",
@@ -55,6 +65,10 @@ def show_plan(plan: Plan) -> None:
         print(f"  {choice.feature.name:<20}{title}")
         if choice.risks:
             print(f"  {'':<20}{'Accepted' if choice.accepted else 'Not accepted'}: {risk_text(choice.risks)}.")
+    if isolated:
+        print("\nNot on this firmware")
+        for choice in isolated:
+            print(f"  {choice.feature.name:<20}{' '.join(choice.reasons)}")
     print("\nPackages")
     for package in plan.packages:
         print(f"  {package.name:<30}{package.version}")
@@ -66,7 +80,7 @@ def show_plan(plan: Plan) -> None:
 
 def read_plan(args: argparse.Namespace, catalog: Catalog, profile: Profile) -> Plan:
     selected = select(profile, args.set, args.feature, args.without)
-    return make_plan(catalog, profile, facts.load(args.facts), selected, args.accept_writer)
+    return make_plan(catalog, profile, facts.load(args.facts), selected, args.accept_writer, args.feature)
 
 
 def run_plan(args: argparse.Namespace, catalog: Catalog, profile: Profile) -> int:
@@ -101,7 +115,8 @@ def run_build(args: argparse.Namespace, catalog: Catalog, profile: Profile) -> i
     manifest = bundle.build(plan, args.artifacts, args.output)
     payload = manifest["payload"]
     print(f"{args.output / bundle.PAYLOAD}\n{len(manifest['files'])} files, {payload['size']} bytes")
-    print(f"SHA-256 {payload['sha256']}\nStatus: {approval.UNTESTED}\nRead {args.output / bundle.RUNBOOK}")
+    print(f"SHA-256 {payload['sha256']}\nStatus: {approval.UNTESTED}{', staging only' if plan.build.staging else ''}")
+    print(f"Read {args.output / bundle.RUNBOOK}")
     return OK
 
 

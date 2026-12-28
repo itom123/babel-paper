@@ -9,6 +9,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
 
 from device.bundle import home_path
 from device.catalog import Catalog, Item, Profile
+from device.facts import SYSTEM_FILES
 from device.palette import documents
 from device.planner import MODELS, SYSTEM
 
@@ -98,7 +99,18 @@ class CatalogData(unittest.TestCase):
     def test_profile_is_for_the_full_size_model(self) -> None:
         self.assertEqual((self.profile.machine, self.profile.package), ("reMarkable Ferrari", "rmpp"))
         self.assertNotIn(self.profile.machine, self.profile.other_models)
-        self.assertEqual(self.profile.firmware, ("3.29.0.153", "3.29.1.0"))
+        self.assertEqual(self.profile.firmware, ("3.29.0.153", "3.29.1.0", "3.30.0.121"))
+
+    def test_staging_build_has_the_hashes_of_its_system_files(self) -> None:
+        staging = {name: build for name, build in self.profile.builds.items() if build.staging}
+        self.assertEqual(list(staging), ["3.30.0.121"])
+        for name, build in staging.items():
+            with self.subTest(name):
+                self.assertEqual(build.qt, "6.10.3")
+                self.assertEqual(tuple(build.system), SYSTEM_FILES)
+                self.assertEqual(len(set(build.system.values())), len(SYSTEM_FILES))
+                for sha256 in build.system.values():
+                    self.assertRegex(sha256, r"\A[0-9a-f]{64}\Z")
 
     def test_palette_builds_three_presets(self) -> None:
         self.assertEqual(list(self.profile.palette["presets"]), ["reading", "annotation", "writing"])

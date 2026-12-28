@@ -7,13 +7,15 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
 
-from device.catalog import Catalog, Profile
+from device.catalog import Build, Catalog, Profile
 from device.facts import Facts
 from device.planner import Plan, SelectionError, make_plan, select
 from device.versions import Relation
 
 FACTS = Facts("reMarkable Ferrari", "aarch64", "3.29.1.0", 50_000_000)
 WRITERS = {"annotated-filter", "duplicate-annotated", "extract-pages", "bettertoc", "toc"}
+STAGING = "3.30.0.121"
+BASE = ["xovi", "xovi-extensions", "qt-resource-rebuilder"]
 
 
 class Planning(unittest.TestCase):
@@ -23,7 +25,10 @@ class Planning(unittest.TestCase):
 
     def plan(self, chosen: str = "core", add=(), remove=(), accept=(), facts: Facts = FACTS) -> Plan:
         selected = select(self.profile, chosen, add, remove)
-        return make_plan(self.catalog, self.profile, facts, selected, accept)
+        return make_plan(self.catalog, self.profile, facts, selected, accept, add)
+
+    def exact(self, firmware: str = STAGING) -> Facts:
+        return replace(FACTS, firmware=firmware, system=self.profile.builds[firmware].system)
 
     def change(self, name: str, **changes: object) -> None:
         packages = {**self.catalog.packages, name: replace(self.catalog.packages[name], **changes)}
@@ -42,7 +47,7 @@ class Planning(unittest.TestCase):
     def test_core_is_ready_on_each_known_build(self) -> None:
         for firmware in self.profile.firmware:
             with self.subTest(firmware):
-                plan = self.plan(facts=replace(FACTS, firmware=firmware))
+                plan = self.plan(facts=self.exact(firmware))
                 self.assertEqual(plan.blocked, ())
                 self.assertFalse(set(self.names(plan)) & set(self.profile.risks))
 
@@ -107,9 +112,73 @@ class Planning(unittest.TestCase):
         for firmware in ("3.28.0.172", "3.29.0.152", "3.29.2.0", "3.29", "3.30.0.1", "4.0.0.1", "text", ""):
             with self.subTest(firmware):
                 self.blocked(self.plan(facts=replace(FACTS, firmware=firmware)), "is not one of the known builds")
+        for firmware in ("3.30.0.117", "3.30.0.120", "3.30.0.122", "3.30.1.0", "3.30.0.121-beta"):
+            with self.subTest(firmware):
+                plan = self.plan(facts=replace(self.exact(), firmware=firmware))
+                self.blocked(plan, "is not one of the known builds")
+
+    def test_staging_build_has_only_the_base(self) -> None:
+        for chosen in ("core", "full"):
+            with self.subTest(chosen):
+                plan = self.plan(chosen, facts=self.exact())
+                self.assertEqual((plan.blocked, self.names(plan)), ((), BASE))
+                states = self.states(plan)
+                self.assertEqual({states.pop(name) for name in self.profile.foundation}, {"selected"})
+                self.assertEqual(set(states), set(self.profile.sets[chosen]))
+                self.assertEqual(set(states.values()), {"isolated"})
+
+    def test_isolated_feature_has_its_reasons(self) -> None:
+        plan = self.plan(facts=self.exact())
+        reasons = {choice.feature.name: choice.reasons for choice in plan.choices if choice.isolated}
+        self.assertEqual(reasons["koreader"], ("appload needs remarkable-os<3.30.",))
+        self.assertEqual(
+            reasons["battery"],
+            ("battery-percentage needs remarkable-os<3.30.", "fix-battery-indicator needs remarkable-os<3.30."),
+        )
+        shown = {item["name"]: item.get("reasons") for item in plan.summary()["features"]}
+        self.assertEqual(shown["koreader"], ["appload needs remarkable-os<3.30."])
+        self.assertIsNone(shown["xovi"])
+
+    def test_feature_that_a_person_names_is_not_isolated(self) -> None:
+        for name, words in (("palette", "floating-toolbar needs"), ("koreader", "appload needs")):
+            with self.subTest(name):
+                self.blocked(self.plan(add=[name], facts=self.exact()), f"{words} remarkable-os<3.30")
+        plan = self.plan("full", accept=["bettertoc"], facts=self.exact())
+        self.blocked(plan, "--accept-writer bettertoc has no use in this plan")
+
+    def test_staging_build_takes_a_feature_when_upstream_permits_it(self) -> None:
+        self.change("appload", depends=tuple(map(Relation.parse, ("qt-resource-rebuilder", "remarkable-os<3.31"))))
+        plan = self.plan(facts=self.exact())
+        self.assertEqual((plan.blocked, self.names(plan)), ((), [*BASE, "appload", "koreader"]))
+
+    def test_staging_build_stops_when_upstream_does_not_permit_the_base(self) -> None:
+        self.change("xovi-extensions", depends=tuple(map(Relation.parse, ("xovi", "remarkable-os<3.30"))))
+        self.blocked(self.plan(facts=self.exact()), "xovi-extensions needs remarkable-os<3.30")
+
+    def test_exact_build_stops_on_different_system_files(self) -> None:
+        facts = self.exact()
+        for file in facts.system:
+            with self.subTest(file):
+                changed = replace(facts, system={**facts.system, file: "0" * 64})
+                self.blocked(self.plan(facts=changed), f"{file} is not the file of firmware {STAGING}")
+                rest = {name: sha256 for name, sha256 in facts.system.items() if name != file}
+                plan = self.plan(facts=replace(facts, system=rest))
+                self.blocked(plan, f"The facts do not have the SHA-256 of {file}")
+                self.assertFalse(plan.exact)
+                self.assertNotIn("system", plan.summary()["tablet"])
+
+    def test_plan_says_how_it_knows_the_build(self) -> None:
+        plan = self.plan(facts=self.exact())
+        self.assertEqual(plan.summary()["tablet"]["system"], self.profile.builds[STAGING].system)
+        self.assertEqual(plan.summary()["tablet"]["qt"], "6.10.3")
+        self.assertEqual(plan.summary()["status"]["staging"], self.profile.builds[STAGING].staging)
+        for system in ({}, self.exact().system):
+            plan = self.plan(facts=replace(FACTS, system=system))
+            self.assertEqual((plan.ready, plan.exact), (True, False))
+            self.assertEqual(set(plan.summary()["tablet"]), {"machine", "arch", "firmware"})
 
     def test_package_range_stops_also_for_a_listed_build(self) -> None:
-        self.profile = replace(self.profile, firmware=("3.30.0.1",))
+        self.profile = replace(self.profile, builds={"3.30.0.1": Build()})
         plan = self.plan(facts=replace(FACTS, firmware="3.30.0.1"))
         self.blocked(plan, "appload needs remarkable-os<3.30")
 

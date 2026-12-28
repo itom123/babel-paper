@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 UNTESTED = "untested recipe"
 FAILED = "failed on the tablet"
+STAGED = "passed on the tablet, staging only"
 APPROVED = "approved on the tablet"
 NOT_DONE, PASS, FAIL = "not done", "pass", "fail"
 
@@ -56,4 +57,7 @@ def evaluate(manifest: dict, record: object) -> Verdict:
         reasons.append("The record does not say who did the test.")
     if not is_date(record["tested_on"]):
         reasons.append("The record does not have the date of the test.")
-    return Verdict(UNTESTED, tuple(reasons)) if reasons else Verdict(APPROVED, ())
+    if reasons:
+        return Verdict(UNTESTED, tuple(reasons))
+    staging = manifest.get("status", {}).get("staging")
+    return Verdict(STAGED, (staging,)) if staging else Verdict(APPROVED, ())
