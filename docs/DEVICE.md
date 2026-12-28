@@ -1,0 +1,195 @@
+# Paper Pro bundles
+
+`device/` plans and builds a bundle of interface features for the full-size
+reMarkable Paper Pro. It works only on the computer. No command connects to a
+tablet, and no command runs a program. A person does each step on the tablet.
+
+**Status: untested recipe.** The names, versions and hashes agree with upstream.
+No one has tried a bundle on a tablet.
+
+## Before you start
+
+- The tablet must be in developer mode for SSH. reMarkable says that developer
+  mode [does a factory reset and disables most parts of secure boot](https://developer.remarkable.com/documentation/developer-mode).
+  This tool does not make that change. Decide about it separately.
+- The model must be `reMarkable Ferrari`. The Move and the Paper Pure are refused.
+- The firmware must be 3.29.0.153 or 3.29.1.0. All other versions are refused.
+- XOVI, Vellum and an earlier bundle must not be on the tablet. The plan is blocked
+  if one of them is there.
+- Keep a copy of your documents outside the tablet.
+- `TABLET` is the name of the tablet in your SSH configuration. Add it there, with
+  the user root. This repository has no addresses and no accounts.
+
+## Make a bundle
+
+Use Git Bash and Python 3.11 or later, in the root of the repository. Git ignores
+the files that these commands make.
+
+1. Read the facts. This is the only step that needs the tablet. The script only
+   reads. Look at it first.
+
+   ```sh
+   python -m device facts-script
+   python -m device facts-script | ssh TABLET sh > device/facts.txt
+   ```
+
+2. Make the plan. A blocked plan gives the reasons and the exit code 1.
+
+   ```sh
+   python -m device plan --facts device/facts.txt
+   ```
+
+3. Get the source files.
+
+   ```sh
+   mkdir -p device/build
+   python -m device sources --facts device/facts.txt > device/build/sources.curl
+   curl --config device/build/sources.curl --output-dir device/artifacts
+   ```
+
+4. Build. Each source must have its pinned SHA-512.
+
+   ```sh
+   python -m device build --facts device/facts.txt --artifacts device/artifacts --output device/build/core
+   ```
+
+5. Do the steps in `RUNBOOK.txt` in the bundle.
+
+Use the same feature options in steps 2, 3 and 4.
+
+| Option | Result |
+| --- | --- |
+| `--set full` | Start with all features. The default is `core`. |
+| `--feature NAME` | Add a feature. |
+| `--without NAME` | Remove a feature. |
+| `--accept-writer NAME` | Accept the risks of one feature. |
+
+## Features
+
+| Feature | Upstream package | Set |
+| --- | --- | --- |
+| `xovi` | `xovi`, `xovi-extensions` | always |
+| `resource-rebuilder` | `qt-resource-rebuilder` | always |
+| `appload` | `appload` | core |
+| `koreader` | `koreader` | core |
+| `palette` | `floating-toolbar` by FouzR | core |
+| `font-size` | `ebook-font-size-picker` | core |
+| `bounded-pages` | `disable-infinite-scroll` | core |
+| `default-template` | `default-template` | core |
+| `ghostbuster` | `ghostbuster` | core |
+| `zoom` | `hide-zoom-indicator` | core |
+| `battery` | `battery-percentage`, `fix-battery-indicator` | core |
+| `selection-scroll` | `disable-selection-autoscroll` | full |
+| `page-size` | `createpages-paperpro` | full |
+| `annotated-filter` | `filter-annotated-pages` | full, writer |
+| `duplicate-annotated` | `duplicate-annotated-pages` | full, writer |
+| `extract-pages` | `create-document-from-pages` | full, writer |
+| `bettertoc` | `bettertoc` | full, writer |
+| `toc` | `toc-from-selection` | full, writer |
+
+`python -m device features` shows the risks, the notes and the refused packages.
+
+- **Writers.** A feature is a writer if one of its packages can change documents or
+  run shell commands. The plan finds this from the dependencies. The page filter
+  only reads, but it brings `librarian` and `qt-command-executor`.
+- **Bounded pages and selection scroll.** Upstream does not let these two packages
+  be together. `disable-infinite-scroll` replaces the same timer, so
+  `bounded-pages` does both. The plan then leaves out the second package.
+- **Page size.** The package sets new pages to 1620 x 2160 in place of the paper
+  size of the device. That is the size of this model, so expect no change.
+  `default-template` changes two of the same functions: test the two together.
+- **Palette.** Preset 1 is for reading, 2 is for annotation, 3 is for writing. The
+  presets have no eraser and no selection tool, because upstream does not publish
+  one value that they need. Add them on the tablet.
+
+## What stays the same
+
+- The tablet always starts with the stock interface. XOVI is on only after a
+  person runs `/home/root/babel-paper/start`. That script stops if the model or the
+  firmware is different, or if there is no hash table. It cannot tell if a hash
+  table is old or damaged. A restart turns XOVI off.
+- The payload has files only in `/home/root/xovi`, `/home/root/shims` and
+  `/home/root/babel-paper`. The build stops for all other paths.
+- The payload does not change the Connect settings, `/etc`, services or the boot
+  sequence. Packages that do this are refused. When a person starts XOVI, the
+  upstream script adds a temporary setting to the interface service. It is only in
+  memory, and a restart removes it.
+- KOReader cannot update itself, as in the upstream recipe.
+- The runbook has no command that deletes a folder or your files, and it does not
+  write into folders that are already on the tablet.
+
+While XOVI is on, its interface files can read and write files as root. This is
+true for each feature.
+
+## Archive a bundle
+
+KOReader keeps its settings in the folder where the bundle puts it. If you delete
+that folder, you lose them. The runbook does these steps in this sequence:
+
+1. Restart the tablet to the stock interface and make sure that XOVI is off.
+2. Make an inventory of the changed files and of the files that did not come from
+   the bundle.
+3. Copy the folders to the computer and compare the copy with the inventory.
+4. Move the folders into a new archive folder on the tablet.
+
+Do this before you install a new bundle. If a different XOVI installation is on the
+tablet, make the inventory and the copy by hand first. If Vellum manages the tablet,
+do not use a bundle.
+
+## Recipe and approval
+
+These are two different things.
+
+- **Recipe: pinned.** The catalogue has the names, versions, addresses and SHA-512
+  values of one upstream commit.
+- **Tablet: untested, failed or approved.** `approval.json` in the bundle has one
+  check for each feature that the bundle installs. A person does the checks with
+  made-up documents and writes `pass` or `fail`, a name and a date. No command
+  writes a result.
+
+```sh
+python -m device status --bundle device/build/core
+```
+
+The exit code is 0 only for an approved bundle. An approval is for one payload,
+one model and one firmware. A new build with different content needs a new test.
+
+## Upstream
+
+The catalogue comes from [vellum-dev/vellum](https://github.com/vellum-dev/vellum)
+at `e84555b26a4721d2e3b3d9e3ffc44c31cdbc463a`. To compare it with a copy of that
+commit:
+
+```sh
+python -m device audit --vellum PATH
+```
+
+The audit compares versions, dependencies, licences, addresses, hashes, file paths
+and file modes. The bundle leaves out one upstream file, `KOReader.oxide`, which is
+only for the Oxide launcher.
+
+The firmware list comes from the public list of
+[codexctl](https://github.com/Jayy001/codexctl/blob/223a3236c7a0d7cdaf6c30400a39c9eb77f61e8b/data/version-ids.json).
+
+The repository has only names, addresses and hashes. Do not publish a bundle or the
+source files: they are the work of other people, with their own licences.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests -p "test_device*.py"
+```
+
+The tests use made-up files. They do not need a network or a tablet.
+
+## Known gaps
+
+- No bundle was on a tablet. The interface files, the hash table, the palette
+  position, KOReader and Connect are not tested there.
+- The plan trusts the version number that the tablet gives. It does not compare
+  the interface program with a hash.
+- The start script knows only that a hash table is there. A person makes it again
+  for each new bundle.
+- The upstream conflict list is for packages. Two features can still change the
+  same part of the interface.
+- The bundle is not an apk package. Vellum does not know about its files.

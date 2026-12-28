@@ -1,0 +1,712 @@
+{
+  "repository": "vellum-dev/vellum",
+  "commit": "e84555b26a4721d2e3b3d9e3ffc44c31cdbc463a",
+  "epoch": 1797840662,
+  "packages": {
+    "xovi": {
+      "version": "0.3.3-r3",
+      "recipe": "xovi",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "!xovi-extensions<18.0.0"
+      ],
+      "sources": [
+        {
+          "name": "xovi-aarch64.so",
+          "url": "https://github.com/asivery/xovi/releases/download/v0.3.3/xovi-aarch64.so",
+          "sha512": "0843529de6871c77ece2a5246a75840f873fdaee28992445ef499346f696726b19cef9c56d5d1bdad31c163d1a78e9f780f9880cef51afaf07f8de2ac22e06a3"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/xovi.so",
+          "source": "xovi-aarch64.so",
+          "mode": "0644"
+        }
+      ]
+    },
+    "xovi-extensions": {
+      "version": "19.0.1-r1",
+      "recipe": "xovi-extensions",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "xovi>=0.3.2-r1",
+        "remarkable-os>=3.20",
+        "!qt-resource-rebuilder<18.0.0"
+      ],
+      "sources": [
+        {
+          "name": "xovi-aarch64.tar.gz",
+          "url": "https://github.com/asivery/rm-xovi-extensions/releases/download/v19-23052026/xovi-aarch64.tar.gz",
+          "sha512": "42f02eb0b7363ec5234a1a805bf861df0f075672f914318924a8e22f5ab1aaf1458b68e7891e8c7df5350ebaeafb3af8888c6dc7084b0d1ad5bbeb62864aca2e"
+        }
+      ],
+      "install": [
+        {
+          "directory": "/home/root/xovi/extensions.d"
+        },
+        {
+          "directory": "/home/root/xovi/exthome"
+        },
+        {
+          "directory": "/home/root/xovi/scripts/debug"
+        },
+        {
+          "directory": "/home/root/xovi/scripts/pre-start"
+        },
+        {
+          "directory": "/home/root/xovi/scripts/post-start"
+        },
+        {
+          "directory": "/home/root/xovi/scripts/pre-stock"
+        },
+        {
+          "directory": "/home/root/xovi/scripts/post-stock"
+        },
+        {
+          "file": "/home/root/xovi/debug",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0755",
+          "member": "xovi/debug"
+        },
+        {
+          "file": "/home/root/xovi/start",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0755",
+          "member": "xovi/start"
+        },
+        {
+          "file": "/home/root/xovi/stock",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0755",
+          "member": "xovi/stock"
+        },
+        {
+          "link": "/home/root/xovi/services/xochitl.service/extensions.d",
+          "target": "/home/root/xovi/extensions.d"
+        },
+        {
+          "link": "/home/root/xovi/services/xochitl.service/exthome",
+          "target": "/home/root/xovi/exthome"
+        }
+      ]
+    },
+    "qt-resource-rebuilder": {
+      "version": "19.0.1-r1",
+      "recipe": "xovi-extensions",
+      "part": "qt_resource_rebuilder",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "xovi-extensions"
+      ],
+      "sources": [
+        {
+          "name": "xovi-aarch64.tar.gz",
+          "url": "https://github.com/asivery/rm-xovi-extensions/releases/download/v19-23052026/xovi-aarch64.tar.gz",
+          "sha512": "42f02eb0b7363ec5234a1a805bf861df0f075672f914318924a8e22f5ab1aaf1458b68e7891e8c7df5350ebaeafb3af8888c6dc7084b0d1ad5bbeb62864aca2e"
+        }
+      ],
+      "install": [
+        {
+          "directory": "/home/root/xovi/exthome/qt-resource-rebuilder"
+        },
+        {
+          "file": "/home/root/xovi/extensions.d/qt-resource-rebuilder.so",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "xovi/extensions.d/qt-resource-rebuilder.so"
+        },
+        {
+          "file": "/home/root/xovi/scripts/debug/qt-resource-rebuilder.sh",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0755",
+          "member": "xovi/scripts/debug/qt-resource-rebuilder.sh"
+        },
+        {
+          "file": "/home/root/xovi/services/xochitl.service/qt-resource-rebuilder.conf",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "xovi/services/xochitl.service/qt-resource-rebuilder.conf"
+        },
+        {
+          "file": "/home/root/xovi/rebuild_hashtable",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0755",
+          "member": "xovi/rebuild_hashtable"
+        }
+      ]
+    },
+    "qt-command-executor": {
+      "version": "19.0.1-r1",
+      "recipe": "xovi-extensions",
+      "part": "qt_command_executor",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "xovi-extensions"
+      ],
+      "sources": [
+        {
+          "name": "xovi-aarch64.tar.gz",
+          "url": "https://github.com/asivery/rm-xovi-extensions/releases/download/v19-23052026/xovi-aarch64.tar.gz",
+          "sha512": "42f02eb0b7363ec5234a1a805bf861df0f075672f914318924a8e22f5ab1aaf1458b68e7891e8c7df5350ebaeafb3af8888c6dc7084b0d1ad5bbeb62864aca2e"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/extensions.d/qt-command-executor.so",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "xovi/inactive-extensions/qt-command-executor.so"
+        }
+      ]
+    },
+    "xovi-message-broker": {
+      "version": "19.0.1-r1",
+      "recipe": "xovi-extensions",
+      "part": "message_broker",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "xovi-extensions"
+      ],
+      "sources": [
+        {
+          "name": "xovi-aarch64.tar.gz",
+          "url": "https://github.com/asivery/rm-xovi-extensions/releases/download/v19-23052026/xovi-aarch64.tar.gz",
+          "sha512": "42f02eb0b7363ec5234a1a805bf861df0f075672f914318924a8e22f5ab1aaf1458b68e7891e8c7df5350ebaeafb3af8888c6dc7084b0d1ad5bbeb62864aca2e"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/extensions.d/xovi-message-broker.so",
+          "source": "xovi-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "xovi/inactive-extensions/xovi-message-broker.so"
+        }
+      ]
+    },
+    "appload": {
+      "version": "0.6.0-r2",
+      "recipe": "appload",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.28",
+        "remarkable-os<3.30"
+      ],
+      "provides": [
+        "launcher"
+      ],
+      "sources": [
+        {
+          "name": "appload-aarch64.tar.gz",
+          "url": "https://github.com/asivery/rm-appload/releases/download/v0.6.0/appload-aarch64.tar.gz",
+          "sha512": "754c5add1c34e73642c3ba823b0e9333165cf32bd2aea2331b38301f3c357954ec2f764c71409be38dfbdca20c3077c9eda0189c22af6344154c9d22b1f4b076"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/extensions.d/appload.so",
+          "source": "appload-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "appload.so"
+        },
+        {
+          "file": "/home/root/shims/qtfb-shim.so",
+          "source": "appload-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "shims/qtfb-shim.so"
+        },
+        {
+          "file": "/home/root/shims/qtfb-shim-32bit.so",
+          "source": "appload-aarch64.tar.gz",
+          "mode": "0644",
+          "member": "shims/qtfb-shim-32bit.so"
+        }
+      ]
+    },
+    "koreader": {
+      "version": "2026.07.1-r2",
+      "recipe": "koreader",
+      "license": "AGPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "launcher"
+      ],
+      "sources": [
+        {
+          "name": "koreader-remarkable-aarch64-v2026.07.1.zip",
+          "url": "https://github.com/koreader/koreader/releases/download/v2026.07.1/koreader-remarkable-aarch64-v2026.07.1.zip",
+          "sha512": "3b14bb9cdb8995cfee14f0a3f30f504ca4cd961a8de7ef2034abac8d5fadea19704fafe25aefd7510819c8238dc5b57c1a0b60431353b0f254f93a636410ba74"
+        }
+      ],
+      "install": [
+        {
+          "tree": "/home/root/xovi/exthome/appload/koreader",
+          "source": "koreader-remarkable-aarch64-v2026.07.1.zip",
+          "member": "koreader",
+          "edits": [
+            {
+              "path": "frontend/device/remarkable/device.lua",
+              "old": "hasOTAUpdates = yes",
+              "new": "hasOTAUpdates = no"
+            }
+          ]
+        }
+      ],
+      "omitted": [
+        "/home/root/.local/share/applications/KOReader.oxide"
+      ]
+    },
+    "librarian": {
+      "version": "0.4.4-r0",
+      "recipe": "librarian",
+      "license": "GPL-3.0-or-later",
+      "status": "maintained",
+      "depends": [
+        "xovi-message-broker>=18",
+        "xovi-message-broker<20",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.31"
+      ],
+      "sources": [
+        {
+          "name": "librarian-aarch64.so",
+          "url": "https://github.com/rmitchellscott/rm-librarian/releases/download/v0.4.4/librarian-aarch64.so",
+          "sha512": "71a6de5d4c80326da5b1f5cfc769ed3cb638a1fe760eb2ddcdabb3f062f795bfbefa236ffb16c3e3119f581940f979f5cde71bdba292948bffdbb5cc6a609ddf"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/extensions.d/librarian.so",
+          "source": "librarian-aarch64.so",
+          "mode": "0644"
+        }
+      ]
+    },
+    "rm-pdfium": {
+      "version": "0.2.1-r1",
+      "recipe": "rm-pdfium",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "xovi-message-broker>=18",
+        "xovi-message-broker<20",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "rm-pdfium-aarch64.so",
+          "url": "https://github.com/rmitchellscott/rm-pdfium/releases/download/v0.2.1/rm-pdfium-aarch64.so",
+          "sha512": "ba42bb9e1d772465879573c12976132faaf9af4c415dda5a5a3b805df8c116c6956b4e84f94c23bde25c01ef1485de5fa105039ebf70436abc8ea0aa69b5a45f"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/extensions.d/rm-pdfium.so",
+          "source": "rm-pdfium-aarch64.so",
+          "mode": "0644"
+        }
+      ]
+    },
+    "floating-toolbar": {
+      "version": "2.3.0-r0",
+      "recipe": "floating-toolbar",
+      "license": "GPL-3.0",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "!rmhacks",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "floating.qmd",
+          "url": "https://raw.githubusercontent.com/FouzR/xovi-extensions/9976b6e5a25696fb2dc0ffecf507981d71506871/3.29/floating.qmd",
+          "sha512": "d0819de5637250dc721e1086e03ccb833dc4ed1d19d376ab9370bfb5286db7abcc49d8903b905ad8ece735a9d3d13d82bbaf9ebf3f160cb78748e87d29d28896"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/floating.qmd",
+          "source": "floating.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "filter-annotated-pages": {
+      "version": "1.1.1-r1",
+      "recipe": "filter-annotated-pages",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "librarian>=0.4.0",
+        "librarian<1.0.0",
+        "qt-command-executor<20",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "filterAnnotatedPages.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/3.29/filterAnnotatedPages.qmd",
+          "sha512": "e899d3927074205964a25e4d359e31c9ced5bcb7c41c4a06d21ebbf752a0ad65cce6ed658885f102910dd1a5231d97fb23627d267a6b976f7acf9f2bcb5dec74"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/filterAnnotatedPages.qmd",
+          "source": "filterAnnotatedPages.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "duplicate-annotated-pages": {
+      "version": "2.1.1-r2",
+      "recipe": "duplicate-annotated-pages",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "librarian>=0.4.1",
+        "librarian<1.0.0",
+        "qt-command-executor<20",
+        "rm-pdfium<1.0.0",
+        "remarkable-os>=3.28",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "duplicateAnnotatedPages.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/3.28/duplicateAnnotatedPages.qmd",
+          "sha512": "774a1410cad5dfbed04bfd91a7ea979c936c3d4572fadb6519a7421ddd0c74102aebb597bc88ca2e57173fd4e7a531b8adfe498e6312ceea65f19293fff47ba5"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/duplicateAnnotatedPages.qmd",
+          "source": "duplicateAnnotatedPages.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "create-document-from-pages": {
+      "version": "2.0.1-r6",
+      "recipe": "create-document-from-pages",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "librarian<1.0.0",
+        "qt-command-executor<20",
+        "rm-pdfium<1.0.0",
+        "remarkable-os>=3.27",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "createDocumentFromPages.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/3.28/createDocumentFromPages.qmd",
+          "sha512": "86e55cb081c80e462509fb876f1266d89d7b4ce8bec61d03c8f0c2df1176b9168d8eeb7a38ee4c5327cd6589a59a94ec3f2b62c672e1f827875fa87c3312e8c8"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/createDocumentFromPages.qmd",
+          "source": "createDocumentFromPages.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "ebook-font-size-picker": {
+      "version": "1.0.0-r0",
+      "recipe": "ebook-font-size-picker",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "ebook-font-size-picker.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/fdaae87dc30d44a77b600d635c8b0a999b4772b2/3.29/ebook-font-size-picker.qmd",
+          "sha512": "9ad3c80fe88998ad48585c66276b42d3e83497fe3c626299ae51b28b6ffb036a1f0b05ae7bf046843e7a0a014f6142693f82f514cf0a911f8f0e53a335457693"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/ebook-font-size-picker.qmd",
+          "source": "ebook-font-size-picker.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "disable-infinite-scroll": {
+      "version": "1.1.3-r1",
+      "recipe": "disable-infinite-scroll",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "!disable-selection-autoscroll",
+        "!prevent-notebook-zoomout",
+        "!fix-custom-fit",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "disableInfiniteScroll.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/ba86ebd3878e8a98166c6952f5481a431afaca22/3.29/disableInfiniteScroll.qmd",
+          "sha512": "79376f4de223b8461c39fbf395802dd6ed44bc7f62bedf6799781ac7a97e8dd63bb1f6dc6ea6ff52da3b437e59ed0a401c29f765af7bd57c674dcac2abba6ddc"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/disableInfiniteScroll.qmd",
+          "source": "disableInfiniteScroll.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "disable-selection-autoscroll": {
+      "version": "1.0.1-r1",
+      "recipe": "disable-selection-autoscroll",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "disableSelectionAutoScroll.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/3.29/disableSelectionAutoScroll.qmd",
+          "sha512": "97e14c96e764f630edc6010ad5d06abf51d8ba769260857c5a6a271a95c0b0d38cbe70ede705de21222717c8ac075a3dd121edec6fb23ecd20d7cbff1c395aa2"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/disableSelectionAutoScroll.qmd",
+          "source": "disableSelectionAutoScroll.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "default-template": {
+      "version": "1.0.0-r3",
+      "recipe": "default-template",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "!quicksheet-use-template",
+        "remarkable-os>=3.27",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "defaultTemplate.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/3.28/defaultTemplate.qmd",
+          "sha512": "12e8d541c89e392e64c25e0e88d23a88523162712ce69e417b407ed579150f81996f8b07835c2a95e218fe2ca1b1583b07c68181609ea6da1cb89d8ce713754b"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/defaultTemplate.qmd",
+          "source": "defaultTemplate.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "ghostbuster": {
+      "version": "1.0.1-r1",
+      "recipe": "ghostbuster",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "ghostbuster.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/3.29/ghostbuster.qmd",
+          "sha512": "bf8d2fddb01886994edff011d56700201a55be7a9a26964644d28dac6b05b456e449c384a0b2b8ec5a51bf906d97acef5997c3c99d813da3561281367cd2bacf"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/ghostbuster.qmd",
+          "source": "ghostbuster.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "bettertoc": {
+      "version": "1.5.3-r1",
+      "recipe": "bettertoc",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "!rmhacks",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "betterToc.qmd",
+          "url": "https://github.com/rmitchellscott/xovi-bettertoc/releases/download/v1.5.3/betterToc.qmd",
+          "sha512": "848d80d49444f20e3a5960d901f6e3930bbda08231fc8264a1897ba96f1a402bdaf5bc636575d9d2815566f4bbc4698a82d4144ba3b08118fb459be7f893a5eb"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/betterToc.qmd",
+          "source": "betterToc.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "toc-from-selection": {
+      "version": "1.1.0-r1",
+      "recipe": "toc-from-selection",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "bettertoc",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "tocFromSelection.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/3.29/tocFromSelection.qmd",
+          "sha512": "48aba78924f296c4467c49b0d3dde30d132da706419a27184ee509661bd789d170fc2284d357a8b576cbe1e81f7c5e92dc3ba742343fcb1e9f59ebdbfd6e6b30"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/tocFromSelection.qmd",
+          "source": "tocFromSelection.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "hide-zoom-indicator": {
+      "version": "1.0.3-r9",
+      "recipe": "hide-zoom-indicator",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.24",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "hideZoomIndicator.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/3.28/hideZoomIndicator.qmd",
+          "sha512": "b18d0f6d97c9763aebe56bf5a5f5e73da6b5d1fa84e61560f604ef5bebaa0f6be4d1e2452942de39199c8e10eac951adf94d2367f4b33660e4def98b138471fe"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/hideZoomIndicator.qmd",
+          "source": "hideZoomIndicator.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "battery-percentage": {
+      "version": "1.0.1-r0",
+      "recipe": "battery-percentage",
+      "license": "MIT",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.29",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "batteryPercentage.qmd",
+          "url": "https://raw.githubusercontent.com/NohamR/xovi-qmd-extensions/1325cde71ed692f33b0d5d7518f0a0b32e6b4c58/3.29.1.0/batteryPercentage.qmd",
+          "sha512": "baa273f75750d8f423ef3fc28067dad2def4cce2e77b6303e2e06a3e7691022839af539c2c46df9da148ed91b6e5e4695cf5ea56351f27dd20994da4bb33516a"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/batteryPercentage.qmd",
+          "source": "batteryPercentage.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "fix-battery-indicator": {
+      "version": "1.0.2-r2",
+      "recipe": "fix-battery-indicator",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "remarkable-os>=3.28",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "fixBatteryIndicator.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/3.28/fixBatteryIndicator.qmd",
+          "sha512": "a5a45e9d4cd6bfb93b1a0740b803c8eb9c9abcedc77eca3c05d813d5a879aebbb4c1cb4cc233647b705da4efa3921289f0f63ac039f64d548ef796ddd9be41f4"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/fixBatteryIndicator.qmd",
+          "source": "fixBatteryIndicator.qmd",
+          "mode": "0644"
+        }
+      ]
+    },
+    "createpages-paperpro": {
+      "version": "1.0.4-r7",
+      "recipe": "createpages-paperpro",
+      "license": "GPL-3.0-only",
+      "status": "maintained",
+      "depends": [
+        "qt-resource-rebuilder",
+        "!createpages-rm2",
+        "remarkable-os>=3.26",
+        "remarkable-os<3.30"
+      ],
+      "sources": [
+        {
+          "name": "createPagesPaperProSize.qmd",
+          "url": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/3.28/createPagesPaperProSize.qmd",
+          "sha512": "7745629280c0ab683cace30ed01f5a4b47db1ae6debad01d3d639f0552a28cb4087ee53a649dd3342abab867439930a48354c11339c9b2d8b3ffaf1972221ab2"
+        }
+      ],
+      "install": [
+        {
+          "file": "/home/root/xovi/exthome/qt-resource-rebuilder/createPagesPaperProSize.qmd",
+          "source": "createPagesPaperProSize.qmd",
+          "mode": "0644"
+        }
+      ]
+    }
+  }
+}
