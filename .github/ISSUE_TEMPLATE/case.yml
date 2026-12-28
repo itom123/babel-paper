@@ -1,0 +1,24 @@
+name: Babel Paper case
+description: Report a problem or ask for a feature. This form is public.
+body:
+  - type: markdown
+    attributes:
+      value: Never post documents, screenshots with notes, private text, credentials, addresses or serial numbers. Use invented examples.
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Area
+      options: [Device, Reading, Library, Notes, Automation]
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected result
+      description: Say what should happen and how to check it. For device changes include the software build only.
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behaviour
