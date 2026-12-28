@@ -1,0 +1,271 @@
+{
+  "title": "reMarkable Paper Pro, full size",
+  "model": {
+    "package": "rmpp",
+    "machine": "reMarkable Ferrari",
+    "arch": "aarch64"
+  },
+  "other_models": {
+    "reMarkable Chiappa": "reMarkable Paper Pro Move",
+    "reMarkable Tatsu": "reMarkable Paper Pure",
+    "reMarkable 2.0": "reMarkable 2",
+    "reMarkable 1.0": "reMarkable 1"
+  },
+  "firmware": {
+    "source": "https://github.com/Jayy001/codexctl/blob/223a3236c7a0d7cdaf6c30400a39c9eb77f61e8b/data/version-ids.json",
+    "builds": {
+      "3.29.0.153": {
+        "image": "remarkable-production-image-3.29.0.153-ferrari-public.swu",
+        "sha256": "0e06792ca56cd4580ff5fcd7243f7f0d2146e4cb2eb415df159ed60af859f8e0"
+      },
+      "3.29.1.0": {
+        "image": "remarkable-production-image-3.29.1.0-ferrari-public.swu",
+        "sha256": "b94772f860ba8273a35b0dea24d1b74c28b6e8af718f7767c7417687721e2401"
+      }
+    }
+  },
+  "foundation": ["xovi", "resource-rebuilder"],
+  "sets": {
+    "core": [
+      "appload",
+      "koreader",
+      "palette",
+      "font-size",
+      "bounded-pages",
+      "default-template",
+      "ghostbuster",
+      "zoom",
+      "battery"
+    ],
+    "full": [
+      "appload",
+      "koreader",
+      "palette",
+      "font-size",
+      "bounded-pages",
+      "selection-scroll",
+      "default-template",
+      "ghostbuster",
+      "zoom",
+      "battery",
+      "page-size",
+      "annotated-filter",
+      "duplicate-annotated",
+      "extract-pages",
+      "bettertoc",
+      "toc"
+    ]
+  },
+  "features": {
+    "xovi": {
+      "title": "XOVI on demand",
+      "packages": ["xovi", "xovi-extensions"],
+      "note": "XOVI is off after each restart of the tablet. Only a person starts it.",
+      "checks": [
+        "Restart the tablet. The stock interface opens and XOVI is off.",
+        "Run /home/root/babel-paper/start. The interface opens and XOVI is on.",
+        "Write two pages in a test notebook with XOVI on. Close and open the notebook. All strokes are there.",
+        "Let the tablet sleep and wake with XOVI on.",
+        "Sync the test notebook with Connect in both directions, with XOVI on and with XOVI off.",
+        "Run /home/root/xovi/stock. The stock interface returns."
+      ]
+    },
+    "resource-rebuilder": {
+      "title": "qt-resource-rebuilder",
+      "packages": ["qt-resource-rebuilder"],
+      "checks": [
+        "Run /home/root/xovi/rebuild_hashtable. It reports that the hash table is saved."
+      ]
+    },
+    "appload": {
+      "title": "AppLoad",
+      "packages": ["appload"],
+      "checks": [
+        "Open AppLoad and close it. The interface returns."
+      ]
+    },
+    "koreader": {
+      "title": "KOReader",
+      "packages": ["koreader"],
+      "note": "KOReader makes a .sdr folder beside each book that you open. Keep its books outside the reMarkable library.",
+      "checks": [
+        "Open KOReader from AppLoad. Read a test book. Close KOReader. The interface returns."
+      ]
+    },
+    "palette": {
+      "title": "FouzR palette with reading, annotation and writing presets",
+      "packages": ["floating-toolbar"],
+      "note": "Add an eraser or a selection tool on the tablet: hold the tool in the main toolbar.",
+      "checks": [
+        "Open a test document. Go through the three presets. Each preset shows its tools.",
+        "Use each highlighter once. The colour is correct, also after a sync."
+      ]
+    },
+    "font-size": {
+      "title": "Text size in points for EPUB",
+      "packages": ["ebook-font-size-picker"],
+      "note": "It does not change the typeface.",
+      "checks": [
+        "Set the text of a test EPUB to 12 pt, then to a different size. The text changes each time."
+      ]
+    },
+    "bounded-pages": {
+      "title": "Bounded pages",
+      "packages": ["disable-infinite-scroll"],
+      "note": "The tablet gets the switch Finite canvas in the Display settings. It is on at the start.",
+      "checks": [
+        "Scroll and zoom in a test notebook, in portrait and in landscape. The view stays on the page."
+      ]
+    },
+    "selection-scroll": {
+      "title": "No scroll when you move a selection",
+      "packages": ["disable-selection-autoscroll"],
+      "covered_by": "bounded-pages",
+      "checks": [
+        "Move a selection to the edge of a test page. The page does not scroll."
+      ]
+    },
+    "default-template": {
+      "title": "Default template",
+      "packages": ["default-template"],
+      "checks": [
+        "Hold a template to make it the default. Add a page, a notebook and a quick sheet. Each one has the template."
+      ]
+    },
+    "ghostbuster": {
+      "title": "Full refresh with five fingers",
+      "packages": ["ghostbuster"],
+      "checks": [
+        "Tap a test document with five fingers. The full screen refreshes."
+      ]
+    },
+    "zoom": {
+      "title": "Zoom value that hides",
+      "packages": ["hide-zoom-indicator"],
+      "checks": [
+        "Zoom in a test document. The zoom value goes away after some seconds."
+      ]
+    },
+    "battery": {
+      "title": "Battery value",
+      "packages": ["battery-percentage", "fix-battery-indicator"],
+      "checks": [
+        "Charge the tablet while it sleeps. Wake it. The battery value is correct."
+      ]
+    },
+    "page-size": {
+      "title": "Paper Pro page size",
+      "packages": ["createpages-paperpro"],
+      "note": "New pages on this model should already have this size. Upstream made the feature for the Move and the reMarkable 2.",
+      "checks": [
+        "Add a page, a notebook and a quick sheet. Each page fills the screen."
+      ]
+    },
+    "annotated-filter": {
+      "title": "Show only annotated pages",
+      "packages": ["filter-annotated-pages"],
+      "note": "The filter only reads. Its button shows in PDF and EPUB documents, not in notebooks.",
+      "checks": [
+        "Open the page overview of a test PDF with notes. The filter shows only the pages with notes."
+      ]
+    },
+    "duplicate-annotated": {
+      "title": "Duplicate only annotated pages",
+      "packages": ["duplicate-annotated-pages"],
+      "note": "The copy of an EPUB is a PDF.",
+      "checks": [
+        "Duplicate the annotated pages of a test PDF. The copy opens after a sync, and the original is the same."
+      ]
+    },
+    "extract-pages": {
+      "title": "New document from selected pages",
+      "packages": ["create-document-from-pages"],
+      "note": "The pages of an EPUB become a PDF.",
+      "checks": [
+        "Make a document from two pages of a test PDF. It opens after a sync, and the original is the same."
+      ]
+    },
+    "bettertoc": {
+      "title": "Editable table of contents",
+      "packages": ["bettertoc"],
+      "note": "Connect syncs toc.rm with the document.",
+      "checks": [
+        "Add, change and delete an entry in the contents of a test PDF. The result is correct after a restart and a sync."
+      ]
+    },
+    "toc": {
+      "title": "Contents entry from a selection",
+      "packages": ["toc-from-selection"],
+      "note": "Handwriting needs Connect. Selected PDF text does not.",
+      "checks": [
+        "Add selected text of a test PDF to its contents. The entry is correct."
+      ]
+    }
+  },
+  "risks": {
+    "qt-command-executor": "runs shell commands as root",
+    "librarian": "can import, rename, move and delete documents",
+    "rm-pdfium": "writes PDF files",
+    "duplicate-annotated-pages": "adds documents to the library",
+    "create-document-from-pages": "adds documents to the library",
+    "bettertoc": "writes toc.rm into document folders",
+    "toc-from-selection": "adds entries to toc.rm"
+  },
+  "refused": {
+    "tripletap": "starts XOVI from the power button with a system service",
+    "launcherctl-appload": "replaces the start unit of the stock interface while XOVI runs",
+    "oxide": "is a different launcher and adds system services",
+    "os-fixes": "changes system services",
+    "rm-version-switcher": "switches between installed system versions",
+    "standalone-rm-sync": "changes the Connect sync service",
+    "rmfakecloud-proxy": "sends Connect traffic to a different server",
+    "vellum-hosts": "changes /etc/hosts",
+    "webserver-remote": "opens the web server of the tablet to the network",
+    "unlock-methods-content": "goes around a paid subscription check",
+    "tun": "adds a kernel module"
+  },
+  "palette": {
+    "bar": {"across": 0.1, "down": 0},
+    "layers": {"across": 0.1, "down": 0.1},
+    "presets": {
+      "reading": {
+        "file": "quickTool.json",
+        "tools": [
+          {"highlight": "yellow", "thickness": 2},
+          {"highlight": "green", "thickness": 2},
+          {"highlight": "pink", "thickness": 2},
+          {"highlight": "blue", "thickness": 2},
+          {"pen": "fineliner"},
+          {"action": "undo"}
+        ]
+      },
+      "annotation": {
+        "file": "quickTool2.json",
+        "tools": [
+          {"highlight": "yellow", "thickness": 2},
+          {"highlight": "orange", "thickness": 2},
+          {"pen": "fineliner"},
+          {"pen": "ballpoint"},
+          {"thickness": 1},
+          {"thickness": 2},
+          {"action": "undo"},
+          {"action": "redo"}
+        ]
+      },
+      "writing": {
+        "file": "quickTool3.json",
+        "tools": [
+          {"pen": "ballpoint"},
+          {"pen": "fineliner"},
+          {"pen": "mechanical-pencil"},
+          {"pen": "calligraphy"},
+          {"thickness": 1},
+          {"thickness": 2},
+          {"thickness": 3},
+          {"action": "undo"},
+          {"action": "redo"}
+        ]
+      }
+    }
+  }
+}
