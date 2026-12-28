@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from .books import book_link
+
 
 def search_notes(handler, conn, index_path, query, *, open_index=None):
     user = handler.require_user(conn)
@@ -24,7 +26,8 @@ def search_notes(handler, conn, index_path, query, *, open_index=None):
             'hits': [
                 {'id': h.note_id, 'revision': h.revision_id, 'kind': h.kind, 'snippet': h.snippet,
                  'marks': list(h.marks), 'owner': h.is_owner,
-                 **({'title': h.title, 'page': h.number, 'document': h.document_id, 'pageId': h.page_id}
+                 **({'book': book_link(conn, user['id'], h.document_id),
+                     'title': h.title, 'page': h.number, 'document': h.document_id, 'pageId': h.page_id}
                     if h.is_owner else {})}
                 for h in result.hits
             ]
