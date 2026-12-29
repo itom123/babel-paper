@@ -10,9 +10,6 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 property var books: []
                 property var pages: []
                 property var links: ({})
-                property var covers: ({})
-                property var coverQueue: []
-                property int coversAsked: 0
                 property var said: ({})
                 property string waiting: ""
                 property int looks: 0
@@ -166,27 +163,6 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     waiting = "";
                     say(id, words);
                 }
-                function wantCover(id) {
-                    if (!id || covers[id] !== undefined || coverQueue.indexOf(id) >= 0 || !connection) return;
-                    coverQueue.push(id);
-                    nextCover();
-                }
-                property var connection: null
-                function nextCover() {
-                    if (coversAsked >= 2 || !coverQueue.length) return;
-                    const id = coverQueue.shift(), request = new XMLHttpRequest();
-                    coversAsked += 1;
-                    request.onreadystatechange = () => {
-                        if (request.readyState !== XMLHttpRequest.DONE) return;
-                        coversAsked -= 1;
-                        const picture = request.status === 200 && String(request.responseText).indexOf("data:image/") === 0 ? request.responseText.trim() : "";
-                        covers = Object.assign({}, covers, { [id]: picture });
-                        nextCover();
-                    };
-                    request.open("GET", connection.address + "/api/v2/tablet/items/" + id + "/cover");
-                    request.setRequestHeader("Authorization", "Bearer " + connection.key);
-                    request.send();
-                }
                 function take(text, isNew) {
                     const told = JSON.parse(text);
                     if (told.version !== 1 || !Array.isArray(told.books) || (isNew && told.books.length === 0)) return false;
@@ -220,9 +196,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     read("catalogue.json", text => {
                         take(text, false);
                         read("connection.json", told => read("catalogue.tag", tag => {
-                            const given = JSON.parse(told);
-                            if (String(given.address).indexOf("https:") === 0) connection = given;
-                            refresh(given, tag);
+                            refresh(JSON.parse(told), tag);
                         }));
                     });
                 }
@@ -275,7 +249,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                             Image {
                                 id: babelSign
                                 source: babelLibrary.folder + "library.svg"
-                                sourceSize: Qt.size(52, 52)
+                                sourceSize: Qt.size(48, 48)
                                 anchors.left: parent.left
                                 anchors.leftMargin: 15
                                 anchors.verticalCenter: babelHeading.verticalCenter
@@ -295,8 +269,6 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                             delegate: ContentListItem {
                                 required property int index
                                 readonly property var row: babelLibrary.found[index] || babelLibrary.none
-                                onRowChanged: babelLibrary.wantCover(row.id)
-                                Component.onCompleted: babelLibrary.wantCover(row.id)
                                 type: Entity.Type.File
                                 filetype: Entity.FileType.Pdf
                                 title: row.title
@@ -304,13 +276,12 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 size: ""
                                 subtext: row.page ? qsTr("Page") + " " + row.page : row.year
                                 wordHits: row.page ? 1 : 0
-                                thumbnail: babelLibrary.covers[row.id] || ""
                                 archivedWarningVisible: !row.place && babelCloud.status !== Image.Ready
                                 onClicked: babelLibrary.open(row)
                                 Image {
                                     id: babelCloud
                                     source: babelLibrary.folder + "cloud.svg"
-                                    sourceSize: Qt.size(56, 48)
+                                    sourceSize: Qt.size(48, 48)
                                     visible: !row.place && status === Image.Ready
                                     Component.onCompleted: parent = babelLibrary.partOf(parent, part => part.iconHeight !== undefined) || parent
                                 }
@@ -318,7 +289,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                     id: babelKind
                                     source: babelLibrary.folder + (row.page ? "ink" : row.kind) + ".svg"
                                     sourceSize: Qt.size(97, 130)
-                                    visible: !thumbnail && status === Image.Ready
+                                    visible: status === Image.Ready
                                     Component.onCompleted: {
                                         const fold = babelLibrary.partOf(parent, part => part.objectName === "thumbnailCover");
                                         const usual = babelLibrary.partOf(parent, part => part.objectName === "thumbnailIcon");
@@ -327,13 +298,13 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                         anchors.fill = usual.parent;
                                         babelEdge.parent = usual.parent;
                                         babelEdge.anchors.fill = usual.parent;
-                                        fold.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);
-                                        usual.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);
+                                        fold.visible = Qt.binding(() => babelKind.status !== Image.Ready);
+                                        usual.visible = Qt.binding(() => babelKind.status !== Image.Ready);
                                     }
                                 }
                                 Rectangle {
                                     id: babelEdge
-                                    visible: !!thumbnail
+                                    visible: babelKind.visible
                                     color: "transparent"
                                     border.width: Values.hairlineSize
                                     border.color: Values.colorBlack

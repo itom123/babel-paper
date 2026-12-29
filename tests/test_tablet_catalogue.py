@@ -62,12 +62,14 @@ class Exported(unittest.TestCase):
         self.assertIn("delegate: ContentListItem", text)
         for over in ("z: 2", "listViewHandler", "ListView {"):
             self.assertNotIn(over, text)
+        self.assertNotIn("cover\"", text)
+        self.assertNotIn("thumbnail:", text)
         edges = text.split("Rectangle {")[1:]
         self.assertEqual(len(edges), 1)
         self.assertIn('id: babelEdge', edges[0])
         self.assertIn('color: "transparent"', edges[0].split("}")[0])
         self.assertIn("babelEdge.parent = usual.parent;", text)
-        self.assertIn("fold.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);", text)
+        self.assertIn("fold.visible = Qt.binding(() => babelKind.status !== Image.Ready);", text)
 
     def test_only_wide_letters_of_current_pages_are_sent(self):
         with tempfile.TemporaryDirectory() as temp:
