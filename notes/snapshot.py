@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -109,8 +109,8 @@ def files(folder: Path) -> dict[str, Part]:
 
 
 class Snapshot:
-    def __init__(self, root: Path):
-        self.root = root
+    def __init__(self, root: Path, keep: Collection[str] = ()):
+        self.root, self.keep = root, keep
         if not root.is_dir():
             raise FileNotFoundError("the snapshot folder is not there")
         self.about: dict[str, dict] = {}
@@ -148,10 +148,17 @@ class Snapshot:
     def document(self, name: str) -> Document:
         folder, is_trashed = self.above(name)
         modified_ms = whole(self.about[name].get("lastModified")) or 0
-        if is_trashed:
+        if is_trashed and not self.keep:
             return Document(name, self.title(name), folder, "", modified_ms, True)
-        content = read_json(self.root / f"{name}.content")
+        try:
+            content = read_json(self.root / f"{name}.content")
+        except Unreadable:
+            if is_trashed:
+                return Document(name, self.title(name), folder, "", modified_ms, True)
+            raise
         kind = words.one_line(str(content.get("fileType") or "notebook"))[:20]
+        if is_trashed and kind not in self.keep:
+            return Document(name, self.title(name), folder, "", modified_ms, True)
         held, highlights = files(self.root / name), files(self.root / f"{name}.highlights")
         order, gone = listed(content)
         loose = {Path(one).stem for one in held if one.endswith(".rm") and PAGE.fullmatch(Path(one).stem)} - set(order) - gone
@@ -167,7 +174,7 @@ class Snapshot:
                 pages.append(Page(page, number, source + 1 if kind == "pdf" and source is not None and source >= 0 else None, parts))
             else:
                 absent.append(page)
-        return Document(name, self.title(name), folder, kind, modified_ms, False, tuple(pages), len(loose), tuple(absent))
+        return Document(name, self.title(name), folder, kind, modified_ms, is_trashed, tuple(pages), len(loose), tuple(absent))
 
     def order(self, name: str) -> tuple[dict[str, int | None], int | None]:
         content = read_json(self.root / f"{name}.content")

@@ -59,7 +59,10 @@ class Scan:
             if row and row["owner"] != self.owner:
                 self.report.problems.append(Problem(found.id, "", "the document belongs to another account"))
                 return
-            if row and found.is_trashed and row["kind"] in self.keep:
+            if row and found.is_trashed and found.kind in self.keep:
+                self.report.kept += 1
+                found = found._replace(is_trashed=False)
+            elif row and found.is_trashed and row["kind"] in self.keep:
                 self.report.kept += 1
                 if row["state"] != "present":
                     self.conn.execute("UPDATE documents SET state='present', changed_at=? WHERE key=?", (now(), row["key"]))
@@ -175,7 +178,7 @@ def scan(
         raise ValueError("the tablet needs a name")
     if index.path.is_relative_to(root):
         raise places.WrongPlace("the index must be apart from the snapshot of the tablet")
-    snapshot = Snapshot(root)
+    snapshot = Snapshot(root, keep)
     work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure, keep)
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]
     for found in snapshot.documents():
