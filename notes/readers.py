@@ -8,7 +8,7 @@ from io import BytesIO
 from typing import NamedTuple
 
 from . import lines
-from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Highlight, Line, Scene, Unreadable, anchors, colour_of, drawn, finished, name_of, on_page, paragraphs
+from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Highlight, Line, Scene, Unreadable, anchors, colour_of, drawn, finished, name_of, on_page, paint_of, paragraphs
 
 CHOICES = ("auto", "builtin", "rmscene")
 
@@ -62,8 +62,9 @@ def upstream(data: bytes) -> Scene:
                 name = name_of((item.part1, item.part2))
                 scene.highlights.append(Highlight(name, value.text, colour_of(value.color, value.color_rgba), boxes, value.start, value.length))
             else:
-                width = sum(point.width for point in value.points) / 4 / max(1, len(value.points))
-                scene.drawn.append(drawn(int(value.tool), width, ((point.x, point.y) for point in value.points), right, down))
+                widths = (point.width / 4 for point in value.points)
+                paint = paint_of(int(value.color), value.color_rgba)
+                scene.drawn.append(drawn(int(value.tool), widths, ((point.x, point.y) for point in value.points), right, down, paint))
 
     with silent():
         blocks = list(scene_stream.read_blocks(BytesIO(data)))

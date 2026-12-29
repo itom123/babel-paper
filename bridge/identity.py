@@ -12,7 +12,7 @@ import sys
 import time
 import zipfile
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -417,7 +417,9 @@ def _judge(conn: sqlite3.Connection, owner: Owner, found: list[Found], replaced:
     return tuple(Identity(one.document_id, one.kind, name, one.sha256, one.size, tuple(items), reason) for one, name, items, reason in said)
 
 
-def audit(snapshot: str | os.PathLike[str], database: str | os.PathLike[str], ledger: str | os.PathLike[str], *, full: bool = False) -> Audit:
+def audit(
+    snapshot: str | os.PathLike[str], database: str | os.PathLike[str], ledger: str | os.PathLike[str], *, full: bool = False, also: Iterable[Found] = (),
+) -> Audit:
     root, base, place = _local(snapshot), _local(database), _private(ledger)
     if place.is_relative_to(root) or place.is_relative_to(base.parent):
         raise Refused("the ledger must be outside the snapshot and outside the folder of the library database")
@@ -433,6 +435,11 @@ def audit(snapshot: str | os.PathLike[str], database: str | os.PathLike[str], le
         scan = Scan(root, kept, full)
         names = [name for name in held.names() if not held.above(name)[1]]
         found = [scan.document(name) for name in names]
+        there = {one.document_id for one in found if one.reason != "missing"}
+        for one in also:
+            if one.document_id not in there and one.sha256:
+                kept.record(one)
+                found = [other for other in found if other.document_id != one.document_id] + [one]
         kept.show(found)
         replaced = {one.document_id for one in found if one.sha256 and kept.is_replaced(one)}
     identities = ask_library(base, lambda conn: _judge(conn, owner, found, replaced))
