@@ -6,10 +6,10 @@ import os
 import sqlite3
 import zlib
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from . import places, readers
+from . import places, readers, tied
 from .index import NoteIndex, account
 from .scan import digest_of
 from .scene import Scene, Unreadable
@@ -17,7 +17,7 @@ from .snapshot import Snapshot
 
 NAME = "layers.sqlite3"
 APPLICATION, VERSION = 0x42504C31, 1
-FORMAT = 1
+FORMAT, TIED, LOOSE = 1, 2, 3
 STEP = 8
 AT_ONCE = 50
 SCHEMA = (
@@ -25,8 +25,8 @@ SCHEMA = (
     f"PRAGMA application_id={APPLICATION}", f"PRAGMA user_version={VERSION}",
 )
 CURRENT = (
-    "SELECT d.id AS document, g.id AS page, r.id AS revision, r.digest FROM pages g JOIN documents d ON d.key=g.document JOIN revisions r ON r.key=g.revision "
-    "WHERE d.owner=? AND d.kind='pdf' AND d.state='present' AND g.number IS NOT NULL AND g.source_page IS NOT NULL ORDER BY d.id, g.number"
+    "SELECT d.id AS document, d.kind, g.id AS page, r.id AS revision, r.digest FROM pages g JOIN documents d ON d.key=g.document JOIN revisions r ON r.key=g.revision "
+    "WHERE d.owner=? AND d.state='present' AND g.number IS NOT NULL AND (d.kind='epub' OR d.kind='pdf' AND g.source_page IS NOT NULL) ORDER BY d.id, g.number"
 )
 
 
@@ -43,8 +43,8 @@ def shape(scene: Scene) -> dict:
     return {"old": scene.format in ("3", "5", ""), "strokes": strokes, "lit": lit}
 
 
-def pack(scene: Scene) -> bytes:
-    return zlib.compress(json.dumps(shape(scene), ensure_ascii=False, separators=(",", ":")).encode(), 6)
+def pack(shaped: dict) -> bytes:
+    return zlib.compress(json.dumps(shaped, ensure_ascii=False, separators=(",", ":")).encode(), 6)
 
 
 @contextlib.contextmanager
@@ -61,14 +61,49 @@ def opened(path: Path) -> Iterator[sqlite3.Connection]:
         yield conn
 
 
-def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str) -> dict[str, int]:
+class Pages:
+    def __init__(self, order: dict[str, int | None], rendering: tied.Rendering | None):
+        self.sources, self.rendering = list(order.values()), rendering
+        self.at = {page: k for k, page in enumerate(order)}
+
+    def sheet(self, k: int) -> tied.Sheet | None:
+        source = self.sources[k]
+        return self.rendering.sheet(source) if source is not None and 0 <= source < len(self.rendering) else None
+
+    def words(self, k: int, step: int) -> str:
+        k += step
+        while 0 <= k < len(self.sources):
+            if (sheet := self.sheet(k)) and sheet.text:
+                return sheet.text[-tied.AROUND:] if step < 0 else sheet.text[:tied.AROUND]
+            k += step
+        return ""
+
+    def of(self, page: str) -> tied.Page | None:
+        if not self.rendering:
+            return None
+        k = self.at[page]
+        return tied.Page(self.sheet(k) or tied.NOTHING, self.words(k, -1), self.words(k, 1))
+
+
+def rendering_of(document: str, count: int | None, folders: Sequence[Path]) -> tied.Rendering | None:
+    for folder in folders:
+        with contextlib.suppress(ImportError, OSError, ValueError, RuntimeError):
+            found = tied.Rendering(folder / f"{document}.pdf")
+            if len(found) == count:
+                return found
+            found.close()
+    return None
+
+
+def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderings: Sequence[Path] = ()) -> dict[str, int]:
     owner, root, counts = account(owner), places.local(folder), Counter(kept=0, made=0, waiting=0, removed=0)
     wanted = defaultdict(list)
     current = index.conn.execute(CURRENT, (owner,)).fetchall()
     with opened(index.path.with_name(NAME)) as conn:
         there = {row[0]: row[1] for row in conn.execute("SELECT revision, format FROM layers WHERE owner=?", (owner,))}
         for row in current:
-            if there.get(row["revision"]) == FORMAT:
+            is_loose = there.get(row["revision"]) == LOOSE and any((one / f"{row['document']}.pdf").is_file() for one in renderings)
+            if there.get(row["revision"]) in ((FORMAT,) if row["kind"] == "pdf" else (TIED, LOOSE)) and not is_loose:
                 counts["kept"] += 1
             else:
                 wanted[row["document"]].append(row)
@@ -83,18 +118,27 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str) -> dict[
 
         for document, rows in wanted.items():
             try:
-                held = {page.id: page for page in snapshot.document(document).pages}
+                held, (order, count) = {page.id: page for page in snapshot.document(document).pages}, snapshot.order(document)
             except (KeyError, ValueError, TypeError, AttributeError, OSError, RecursionError, Unreadable):
                 counts["waiting"] += len(rows)
                 continue
+            is_epub = rows[0]["kind"] == "epub"
+            rendering = rendering_of(document, count, renderings) if is_epub else None
+            sheets, form = Pages(order, rendering), TIED if rendering else LOOSE if is_epub else FORMAT
             for row in rows:
+                if there.get(row["revision"]) == form:
+                    counts["kept"] += 1
+                    continue
                 try:
                     data = {name: part.read() for name, part in held[row["page"]].parts.items()}
                     if digest_of(data) != row["digest"]:
                         raise Unreadable("the page is another version now")
-                    made.append((row["revision"], owner, FORMAT, pack(readers.read_page(reader, data))))
-                except (KeyError, OSError, ValueError, TypeError, ArithmeticError, RecursionError, Unreadable):
+                    scene = readers.read_page(reader, data)
+                    made.append((row["revision"], owner, form, pack(tied.shape(scene, sheets.of(row["page"])) if is_epub else shape(scene))))
+                except (KeyError, OSError, ValueError, TypeError, ArithmeticError, RecursionError, RuntimeError, Unreadable):
                     counts["waiting"] += 1
+            if rendering:
+                rendering.close()
             if len(made) >= AT_ONCE:
                 write()
         if made:
