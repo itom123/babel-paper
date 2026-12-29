@@ -7,7 +7,7 @@ import struct
 from collections import defaultdict
 from typing import NamedTuple
 
-from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Scene, Unreadable, anchors, colour_of, drawn, name_of, on_page, paragraphs
+from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Scene, Unreadable, anchors, colour_of, drawn, name_of, on_page, paint_of, paragraphs
 
 NAME = "builtin 1"
 HEADER = re.compile(rb"reMarkable \.lines file, version=(\d+) *\Z")
@@ -252,14 +252,16 @@ def line(said: dict[int, object], version: int, right: float, down: float) -> Dr
     for x, y, *more in struct.iter_unpack(layout, said[5]):
         points.append((x, y))
         widths.append(round(more[2] * 4) if version == 1 else more[1])
-    return drawn(whole(said[1]), sum(widths) / 4 / max(1, len(widths)), points, right, down)
+    blue, green, red, alpha = said.get(8) or (0, 0, 0, 0)
+    paint = paint_of(whole(said[2]), (red, green, blue, alpha) if 8 in said else None)
+    return drawn(whole(said[1]), (width / 4 for width in widths), points, right, down, paint)
 
 
 def old_lines(data: bytes, version: int, hidden_layers: frozenset[int]) -> Scene:
     scene, cursor = Scene(str(version), NAME), Cursor(data)
     for layer in range(cursor.number()):
         for _ in range(cursor.number()):
-            tool, _, _, _ = cursor.unpack("<IIIf")
+            tool, colour, _, _ = cursor.unpack("<IIIf")
             if version == 5:
                 cursor.take(4)
             found = list(struct.iter_unpack("<6f", cursor.take(cursor.number() * 24)))
@@ -267,7 +269,7 @@ def old_lines(data: bytes, version: int, hidden_layers: frozenset[int]) -> Scene
                 scene.hidden += 1
                 continue
             try:
-                scene.drawn.append(drawn(tool, sum(point[4] for point in found) / max(1, len(found)), ((x + OLD_LEFT, y) for x, y, *_ in found)))
+                scene.drawn.append(drawn(tool, (point[4] for point in found), ((x + OLD_LEFT, y) for x, y, *_ in found), paint=paint_of(colour)))
             except Unreadable:
                 scene.lost += 1
     scene.lost += bool(cursor)

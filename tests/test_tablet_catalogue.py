@@ -41,6 +41,7 @@ class Exported(unittest.TestCase):
             connection = sqlite3.connect(ledger)
             connection.executescript("""
                 CREATE TABLE originals(document, kind, size, changed_ns, sha256, is_whole);
+                CREATE TABLE listed(document, kind, size, sha256, read_at);
                 CREATE TABLE latest(document, kind, size, changed_ns);
             """)
             connection.executemany("INSERT INTO originals VALUES(?,'pdf',1,?,?,?)", [("now", 2, ONE, 1), ("now", 1, TWO, 1), ("part", 1, TWO, 0)])

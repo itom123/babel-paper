@@ -14,6 +14,7 @@ DOCUMENT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 PAGE = re.compile(DOCUMENT.pattern + r"|\d{1,5}")
 MOST_BYTES = 64 * 1024 * 1024
 MOST_TITLE = 300
+MOST_NUMBER = 2**53
 
 
 class Part(NamedTuple):
@@ -58,7 +59,7 @@ class Document(NamedTuple):
 def read_json(path: Path) -> dict:
     try:
         said = json.loads(Part(path, path.stat().st_size, 0).read())
-    except (OSError, ValueError) as trouble:
+    except (OSError, ValueError, RecursionError) as trouble:
         raise Unreadable(f"{path.suffix[1:]} cannot be read") from trouble
     if not isinstance(said, dict):
         raise Unreadable(f"{path.suffix[1:]} is not a list of fields")
@@ -67,9 +68,10 @@ def read_json(path: Path) -> dict:
 
 def whole(value: object) -> int | None:
     try:
-        return int(value) if isinstance(value, (int, str)) and not isinstance(value, bool) else None
+        found = int(value) if isinstance(value, (int, str)) and not isinstance(value, bool) else None
     except ValueError:
         return None
+    return found if found is not None and abs(found) < MOST_NUMBER else None
 
 
 def newest(entry: dict, name: str) -> object:
@@ -173,3 +175,5 @@ class Snapshot:
                 yield self.document(name)
             except Unreadable as trouble:
                 yield name, str(trouble)
+            except (ValueError, TypeError, AttributeError, OSError, RecursionError):
+                yield name, "the description of the document cannot be used"

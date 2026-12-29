@@ -106,6 +106,18 @@ class Scanning(NotesCase):
         self.scan()
         self.assertEqual(self.texts("typed"), ["typed"])
 
+    def test_one_document_that_cannot_be_used_does_not_stop_the_others(self):
+        good, _ = self.tablet.document("Good", MadePage().text("kept words"))
+        for at, content in enumerate(("[" * 100_000, '{"cPages": {"pages": [{"id": "1", "idx": {"value": "a"}, "redir": {"value": 99999999999999999999}}]}, "fileType": "pdf"}', '{"pages": 5, "cPages": 7}', "nothing")):
+            name = f"0000000{at}-0000-0000-0000-000000000000"
+            self.tablet.describe(name, "Bad", lastModified="99999999999999999999")
+            (self.tablet.root / f"{name}.content").write_text(content, encoding="utf-8")
+            (self.tablet.root / name).mkdir()
+            (self.tablet.root / name / "1.rm").write_bytes(MadePage().text("other").data())
+        self.scan()
+        self.assertEqual(self.texts("kept"), ["kept words"])
+        self.assertTrue(good)
+
     def test_another_tablet_does_not_mark_documents_as_missing(self):
         self.tablet.document("a", MadePage().text("first tablet"))
         self.scan()

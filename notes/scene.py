@@ -15,6 +15,7 @@ CELL = 4.0
 FARTHEST = 50_000.0
 MOST_LETTERS = 1_000_000
 MOST_RUBBED = 100.0
+MOST_CELLS, MOST_STEPS = 1_500_000, 9_000_000
 FIRST_LINE = 33.59375
 TOP_ANCHOR = (0, 0xFFFFFFFFFFFE)
 END_ANCHOR = (0, 0xFFFFFFFFFFFF)
@@ -23,6 +24,10 @@ STYLES = {0: "plain", 1: "plain", 2: "heading", 3: "bold", 4: "bullet", 5: "bull
 COLOURS = {
     0: "black", 1: "grey", 2: "white", 3: "yellow", 4: "green", 5: "pink", 6: "blue", 7: "red", 8: "grey",
     9: "highlight", 10: "green", 11: "cyan", 12: "magenta", 13: "yellow",
+}
+PAINT = {
+    0: "#000000", 1: "#909090", 2: "#ffffff", 3: "#fbf719", 4: "#a1d87d", 5: "#ffc0cb", 6: "#4e69c9", 7: "#b33e39", 8: "#7d7d7d",
+    9: "#ffed75", 10: "#a1d87d", 11: "#8bd0e5", 12: "#b782cd", 13: "#f7e851",
 }
 Id = tuple[int, int]
 
@@ -52,6 +57,8 @@ class Drawn(NamedTuple):
     points: tuple[tuple[float, float], ...]
     right: float = 0.0
     down: float = 0.0
+    paint: str = PAINT[0]
+    widths: tuple[float, ...] = ()
 
 
 @dataclass
@@ -61,6 +68,7 @@ class Scene:
     typed: list[Paragraph] = field(default_factory=list)
     highlights: list[Highlight] = field(default_factory=list)
     drawn: list[Drawn] = field(default_factory=list)
+    shown: list[Drawn] = field(default_factory=list)
     marks: int = 0
     hidden: int = 0
     lost: int = 0
@@ -81,6 +89,10 @@ def colour_of(number: int, rgba: tuple[int, int, int, int] | None = None) -> str
     return "#{:02x}{:02x}{:02x}".format(*rgba[:3]) if rgba else COLOURS.get(number, f"colour {number}")
 
 
+def paint_of(number: int, rgba: tuple[int, int, int, int] | None = None) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*rgba[:3]) if rgba else PAINT.get(number, PAINT[0])
+
+
 def on_page(places: Iterable[tuple[float, ...]]) -> tuple[tuple[float, ...], ...]:
     found = tuple(places)
     if not all(math.isfinite(value) and abs(value) < FARTHEST for place in found for value in place):
@@ -88,9 +100,11 @@ def on_page(places: Iterable[tuple[float, ...]]) -> tuple[tuple[float, ...], ...
     return found
 
 
-def drawn(tool: int, width: float, points: Iterable[tuple[float, float]], right: float = 0.0, down: float = 0.0) -> Drawn:
-    on_page([(width, right, down)])
-    return Drawn(tool, width, on_page(points), right, down)
+def drawn(tool: int, widths: Iterable[float], points: Iterable[tuple[float, float]], right: float = 0.0, down: float = 0.0, paint: str = PAINT[0]) -> Drawn:
+    widths = tuple(widths)
+    width = sum(widths) / max(1, len(widths))
+    on_page([(width, right, down), widths])
+    return Drawn(tool, width, on_page(points), right, down, paint, widths)
 
 
 def paragraphs(lines: Iterable[Line]) -> list[Paragraph]:
@@ -130,18 +144,23 @@ def without_rubbed(strokes: list[Drawn]) -> list[Drawn]:
     if not any(stroke.tool == ERASER for stroke in strokes):
         return strokes
     gone: set[tuple[int, int]] = set()
+    steps = 0
     kept: list[Drawn] = []
     for stroke in reversed(strokes):
         if stroke.tool == ERASER:
-            gone.update(rubbed(stroke))
+            for cell in rubbed(stroke):
+                gone.add(cell)
+                steps += 1
+                if steps > MOST_STEPS or len(gone) > MOST_CELLS:
+                    raise Unreadable("too much is rubbed out")
             continue
-        parts: list[list[tuple[float, float]]] = [[]]
-        for x, y in stroke.points:
+        parts: list[list[tuple[tuple[float, float], float]]] = [[]]
+        for (x, y), width in zip(stroke.points, stroke.widths or (stroke.width,) * len(stroke.points), strict=True):
             if (round((x + stroke.right) / CELL), round((y + stroke.down) / CELL)) in gone:
                 parts.append([])
             else:
-                parts[-1].append((x, y))
-        kept += [stroke._replace(points=tuple(part)) for part in reversed(parts) if part]
+                parts[-1].append(((x, y), width))
+        kept += [stroke._replace(points=tuple(point for point, _ in part), widths=tuple(width for _, width in part)) for part in reversed(parts) if part]
     return kept[::-1]
 
 
@@ -188,6 +207,6 @@ def whole_highlights(found: list[Highlight]) -> list[Highlight]:
 def finished(scene: Scene) -> Scene:
     scene.highlights = whole_highlights(scene.highlights)
     scene.marks = sum(stroke.tool in HIGHLIGHTERS for stroke in scene.drawn)
-    writing = [stroke for stroke in scene.drawn if stroke.points and stroke.tool not in HIGHLIGHTERS and stroke.tool != AREA_ERASER]
-    scene.drawn = without_rubbed(writing)
+    scene.shown = without_rubbed([stroke for stroke in scene.drawn if stroke.points and stroke.tool != AREA_ERASER])
+    scene.drawn = [stroke for stroke in scene.shown if stroke.tool not in HIGHLIGHTERS]
     return scene

@@ -184,4 +184,4 @@ The built-in reader follows the format as `rmscene` 0.8.0 reads it. `rmscene` is
 - Equal bytes keep their time, so the scan does not read them again.
 - Books are not copied: no PDF and no EPUB.
 
-Scan the copy, not the two sources. Keep it in a folder that only the owner can open.
+Scan the copy, not the two sources. [All ways to the library](ROUTES.md) are on a page of their own. Keep it in a folder that only the owner can open.

@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
@@ -43,8 +45,8 @@ def passages(document: str, page: str, scene: Scene) -> list[Passage]:
 
 
 class Scan:
-    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool):
-        self.index, self.conn, self.owner, self.source, self.reader, self.full = index, index.conn, owner, source, reader, full
+    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool, sure: Collection[str] = ()):
+        self.index, self.conn, self.owner, self.source, self.reader, self.full, self.sure = index, index.conn, owner, source, reader, full, sure
         self.report = Report()
 
     def document(self, found: Document) -> None:
@@ -56,7 +58,7 @@ class Scan:
             if row and row["owner"] != self.owner:
                 self.report.problems.append(Problem(found.id, "", "the document belongs to another account"))
                 return
-            is_older = bool(row) and not self.full and found.modified_ms < row["modified_ms"]
+            is_older = bool(row) and not self.full and found.id not in self.sure and found.modified_ms < row["modified_ms"]
             state = "trashed" if found.is_trashed else "present"
             if row is None:
                 key = self.conn.execute(
@@ -159,7 +161,7 @@ class Scan:
 
 
 def scan(
-    index: NoteIndex, folder: str | os.PathLike[str], owner: str, *, source: str = "tablet", full: bool = False, part: bool = False, reader: str = "auto",
+    index: NoteIndex, folder: str | os.PathLike[str], owner: str, *, source: str = "tablet", full: bool = False, part: bool = False, reader: str = "auto", sure: Collection[str] = (),
 ) -> Report:
     owner, root = account(owner), places.local(folder)
     if not isinstance(source, str) or not source.strip():
@@ -167,11 +169,14 @@ def scan(
     if index.path.is_relative_to(root):
         raise places.WrongPlace("the index must be apart from the snapshot of the tablet")
     snapshot = Snapshot(root)
-    work = Scan(index, owner, source.strip(), readers.chosen(reader), full)
+    work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure)
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]
     for found in snapshot.documents():
         if isinstance(found, Document):
-            work.document(found)
+            try:
+                work.document(found)
+            except (ValueError, TypeError, ArithmeticError, RecursionError, MemoryError, sqlite3.IntegrityError, sqlite3.DataError, sqlite3.InterfaceError):
+                work.report.problems.append(Problem(found.id, "", "the document cannot be used"))
         else:
             work.report.problems.append(Problem(found[0], "", found[1]))
     if not part and not work.report.older:

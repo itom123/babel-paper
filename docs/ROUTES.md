@@ -1,0 +1,42 @@
+# From the tablet to the library
+
+New books and notes can come over three ways. They all end in the same place, so none of them can add something twice.
+
+| Way | When | What it does |
+| --- | --- | --- |
+| Windows app | When the owner opens the app | The app fills its own folder. We only read it |
+| USB | Every 15 minutes while the cable is in | `bridge.collect` and `bridge.originals` read the tablet |
+| Wi-Fi | Every 5 minutes while the tablet is awake | `send-changes.sh` sends changes to the library over `https` |
+
+## Rules
+
+1. **The folder of the Windows app is never written.** No file, no time, no name.
+2. **A document has one id on all ways.** The library keeps one row for each id.
+3. **The Windows app comes first.** A book that is in its folder is not brought over another way. If it arrives there later, nothing is added.
+4. **The SHA-256 decides if a book is new.** The library also knows earlier editions, cut files and books that the owner removed.
+5. **A newer page wins, on each way.** `lastModified` decides. An older copy never replaces a newer one.
+6. **Only originals are books.** For an EPUB this is the EPUB, never the PDF that the tablet makes from it.
+7. **Nothing is deleted on the other side.** Only our own waiting folders are cleaned, after the library has decided about the book.
+
+## What comes over Wi-Fi is checked again
+
+A sending key could be stolen. Thus a document that changed over Wi-Fi is marked, and the next USB connection compares it with the tablet. The tablet wins, also in the search index. One thing stays open: a document that never was on the tablet stays in the private index until the owner cancels the key and removes it.
+
+## Parts
+
+| Part | Task |
+| --- | --- |
+| `bridge/routes.py` | Joins the three ways |
+| `bridge/originals.py` | The list of original files, and the books that are really new |
+| `notes/layers.py` | Drawable pages of annotated PDFs for the reader of the library |
+| `reader/originals.sh` | On the tablet: the SHA-256 of each original, made one time |
+| `reader/send-changes.sh` | On the tablet: sends changed notes, then new originals that the library asks for |
+| `reader/send-start.sh` | On the tablet: starts the sender until the next restart |
+
+## The sender on the tablet
+
+It needs `/home/root/babel-library/connection.json` with `address` and `send`, a key that can only send. It also needs the file `sent`, the list of notes that the library already has. Without them it does nothing.
+
+- It only reads the documents. It sends a document when nobody changed it for one minute.
+- The description of a document goes last, so an unfinished document is never used.
+- It changes nothing in the system of the tablet. After a restart of the tablet it is off. The computer starts it again when the cable is in, and `babel-paper/start` starts it too.

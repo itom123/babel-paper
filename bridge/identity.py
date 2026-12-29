@@ -12,7 +12,7 @@ import sys
 import time
 import zipfile
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,6 +33,16 @@ WAIT_SECONDS = 15
 PAUSE_SECONDS = 0.2
 MOST_TRIES = 5
 MOST_STEPS = 100
+LISTED = "CREATE TABLE listed(document TEXT PRIMARY KEY, kind TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL CHECK(length(sha256) = 64), read_at TEXT NOT NULL) WITHOUT ROWID"
+PDFS = (
+    "CREATE VIEW pdfs AS SELECT k.document, f.value AS owner, k.sha256, k.size, k.checked_at FROM latest l "
+    "JOIN known_files k ON k.document = l.document AND k.kind = l.kind AND k.size = l.size AND k.changed_ns = l.changed_ns "
+    "JOIN facts f ON f.name = 'account' WHERE k.kind = 'pdf' AND k.is_whole = 1 "
+    "AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = k.document AND o.is_whole = 1 AND o.sha256 <> k.sha256) "
+    "UNION ALL SELECT t.document, f.value, t.sha256, t.size, t.read_at FROM listed t JOIN facts f ON f.name = 'account' "
+    "WHERE t.kind = 'pdf' AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.document = t.document) "
+    "AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = t.document AND o.is_whole = 1 AND o.sha256 <> t.sha256)"
+)
 SCHEMA = (
     "CREATE TABLE facts(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",
     "CREATE TABLE originals(document TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('pdf','epub')), size INTEGER NOT NULL CHECK(size >= 0), "
@@ -41,10 +51,8 @@ SCHEMA = (
     "CREATE TABLE latest(document TEXT PRIMARY KEY, kind TEXT NOT NULL, size INTEGER NOT NULL, changed_ns INTEGER NOT NULL) WITHOUT ROWID",
     "CREATE VIEW known_files AS SELECT document, kind, size, changed_ns, min(sha256) AS sha256, min(is_whole) AS is_whole, min(read_at) AS checked_at "
     "FROM originals GROUP BY document, kind, size, changed_ns HAVING count(*) = 1",
-    "CREATE VIEW pdfs AS SELECT k.document, f.value AS owner, k.sha256, k.size, k.checked_at FROM latest l "
-    "JOIN known_files k ON k.document = l.document AND k.kind = l.kind AND k.size = l.size AND k.changed_ns = l.changed_ns "
-    "JOIN facts f ON f.name = 'account' WHERE k.kind = 'pdf' AND k.is_whole = 1 "
-    "AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = k.document AND o.is_whole = 1 AND o.sha256 <> k.sha256)",
+    LISTED,
+    PDFS,
     *(
         f"CREATE TRIGGER originals_{verb.lower()} BEFORE {verb} ON originals BEGIN SELECT RAISE(ABORT, 'an original in the ledger does not change'); END"
         for verb in ("UPDATE", "DELETE")
@@ -250,6 +258,8 @@ class Ledger:
         try:
             if is_new:
                 self._create()
+            elif write:
+                self._renew()
             self.owner = self._owner()
         except sqlite3.DatabaseError as trouble:
             self.conn.close()
@@ -321,6 +331,20 @@ class Ledger:
             if self.conn.execute("PRAGMA application_id").fetchone()[0] != APPLICATION:
                 for one in (*SCHEMA, f"PRAGMA application_id={APPLICATION}", f"PRAGMA user_version={VERSION}"):
                     self.conn.execute(one)
+
+    def _renew(self) -> None:
+        there = dict(self.conn.execute("SELECT name, sql FROM sqlite_master WHERE name IN ('listed','pdfs')"))
+        if there != {"listed": LISTED, "pdfs": PDFS}:
+            with self._writing():
+                for one in ("DROP TABLE IF EXISTS listed", LISTED, "DROP VIEW IF EXISTS pdfs", PDFS):
+                    self.conn.execute(one)
+
+    def list_again(self, found: Iterable[Found]) -> None:
+        now = {(one.document_id, one.kind, one.size, one.sha256) for one in found}
+        if now != set(self.conn.execute("SELECT document, kind, size, sha256 FROM listed")):
+            with self._writing():
+                self.conn.execute("DELETE FROM listed")
+                self.conn.executemany("INSERT INTO listed VALUES(?,?,?,?,?)", [(*row, datetime.now(UTC).isoformat(timespec="seconds")) for row in now])
 
     def _owner(self) -> Owner | None:
         said = dict(self.conn.execute("SELECT name, value FROM facts"))
@@ -417,7 +441,9 @@ def _judge(conn: sqlite3.Connection, owner: Owner, found: list[Found], replaced:
     return tuple(Identity(one.document_id, one.kind, name, one.sha256, one.size, tuple(items), reason) for one, name, items, reason in said)
 
 
-def audit(snapshot: str | os.PathLike[str], database: str | os.PathLike[str], ledger: str | os.PathLike[str], *, full: bool = False) -> Audit:
+def audit(
+    snapshot: str | os.PathLike[str], database: str | os.PathLike[str], ledger: str | os.PathLike[str], *, full: bool = False, also: Iterable[Found] = (),
+) -> Audit:
     root, base, place = _local(snapshot), _local(database), _private(ledger)
     if place.is_relative_to(root) or place.is_relative_to(base.parent):
         raise Refused("the ledger must be outside the snapshot and outside the folder of the library database")
@@ -435,6 +461,10 @@ def audit(snapshot: str | os.PathLike[str], database: str | os.PathLike[str], le
         found = [scan.document(name) for name in names]
         kept.show(found)
         replaced = {one.document_id for one in found if one.sha256 and kept.is_replaced(one)}
+        there = {one.document_id for one in found if one.reason != "missing"}
+        listed = {one.document_id: one for one in also if one.sha256 and one.document_id not in there}
+        kept.list_again(listed.values())
+        found = [one for one in found if one.document_id not in listed] + list(listed.values())
     identities = ask_library(base, lambda conn: _judge(conn, owner, found, replaced))
     if identities is None:
         raise Refused("the owner of the library changed during the audit")
