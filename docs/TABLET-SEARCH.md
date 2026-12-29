@@ -30,27 +30,29 @@ Each time the search opens, the tablet shows its own copy first and then asks fo
 4. Get a book from a search result.
 5. Notes, and later the text of books, in the search on the tablet.
 
-## Planned: converted EPUB files of the tablet
+## Planned: a separate index for converted EPUB files
 
-The tablet makes its own PDF from each EPUB. Its pages are not the pages of the book in the library. Notes and highlights in an EPUB belong to this PDF. The search must find them, but the PDF is not a book.
+The tablet makes its own PDF from each EPUB, and makes it again when the owner changes the text size. It is a different way to read, with its own pages. The owner wants to find the research notes in it, for a long time. It must not touch the EPUBs of the library.
 
-**Principle:** the library keeps a *tablet copy* as its own kind of entry. It is never an item in the vault.
+**Principle:** this is an index of notes, not a collection of files. It is a system of its own, for the owner only.
 
 | Question | Decision |
 | --- | --- |
-| What identifies it? | The document on the tablet, together with the SHA-256 of its EPUB |
-| Where is the PDF? | Only in the private store of the notes. Never in the vault, a feed, a download or a public page |
-| How does it belong to a book? | By the exact SHA-256 of the EPUB. Without a match it stands alone. A title is only a suggestion that the owner confirms |
-| Which page number is shown? | "Tablet page 12". Never a page of the book |
-| What if the text size changes? | The tablet makes a new PDF. The old notes stay with the version in which they were written |
-| Who sees it? | Only the owner |
+| What does it keep? | The words of the notes: highlights, typed text and possible handwriting, with the date and the text around them |
+| Does it keep the PDF? | No. The PDF changes too often. Only a picture of a page with notes, if the owner wants it |
+| What identifies a note? | The document on the tablet and the note itself. Not the page number and not the checksum of the PDF |
+| What if the tablet makes the PDF again? | The note stays one note. Its page is updated. The version in which it was written is kept |
+| How does it meet the library? | A result can name the EPUB with exactly the same file. It changes nothing in that book: no page, no layout, no reading position |
+| Who sees it? | Only the owner. It has no share button |
+
+**The intake of books does not change.** It takes the original EPUB of the tablet first and always. The converted PDF is never a book, also if it arrives first or alone.
 
 Order of work, later:
 
-1. Decide the kind of a document from the `fileType` in its `.content` file, not from the files that are there. An EPUB whose PDF arrives first must wait. Test: a converted PDF never becomes a book.
-2. Give the search its own group for tablet copies, with the name of the book and the tablet page.
-3. Show the page from the private PDF, with the handwriting on it.
-4. Find the place in the EPUB from the highlighted text. If the text occurs more than one time, show no place.
-5. Put this group into the search of the library and of the tablet.
+1. Give each note a name that survives a new PDF. Test with made-up documents in three text sizes.
+2. Join the notes of all versions into one list without repeats.
+3. Show them as their own group, "Reading notes", in the search of the library, and then of the tablet.
+4. Open the document on the tablet at the current page of the note.
+5. Optional: find the sentence in the EPUB of the library, and only show it if there is exactly one place.
 
-It is complete when a word that was highlighted or written in an EPUB is found in both searches, opens the correct tablet page, and the vault has no more entries than before.
+It is complete when a note is found one time after three changes of the text size, and the vault and all EPUB pages are the same as before.
