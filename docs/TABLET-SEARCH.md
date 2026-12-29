@@ -43,6 +43,7 @@ Each time the search opens, the tablet shows its own copy first and then asks fo
 3. New notes from the tablet without the Windows app, with a read-only copy: `bridge.collect`.
 4. Get a book from a search result.
 5. Notes, and later the text of books, in the search on the tablet.
+6. New books and notes [over all ways](ROUTES.md), and the notes as a layer in the reader of the library.
 
 ## Planned: a separate index for converted EPUB files
 

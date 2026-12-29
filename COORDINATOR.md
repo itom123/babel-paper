@@ -14,6 +14,8 @@ This is the version that the project maintains. It is the newest stable version.
 - [x] Show the books of one library account in the search of the tablet, with a key that can only read. [Search](docs/TABLET-SEARCH.md)
 - [x] Get a book from the library over the encrypted connection. Asking again gives the same document, not a second one.
 - [x] Collect notes directly from the tablet, read-only. [Notes](docs/NOTES.md)
+- [x] Take new original books straight from the tablet over USB, and join this with the folder of the Windows app. [Ways](docs/ROUTES.md)
+- [ ] The same over Wi-Fi with a key that can only send. Tested with made-up files; not yet used for a week.
 - [ ] A person checks handwriting results in the search of the tablet, and opens one page from there.
 - [ ] Record sleep, battery and a day of normal writing with the changes on.
 - [ ] A separate index for the notes in converted EPUB files. [Plan](docs/TABLET-SEARCH.md)

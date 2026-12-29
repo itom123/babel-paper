@@ -19,6 +19,7 @@ The default suite does not need an account, a connected tablet or a real library
 
 - [Tablet](docs/DEVICE.md): offline model and software checks, extension plans, hashes, staging and recovery. `python -m device features` lists the available profiles.
 - [Search on the tablet](docs/TABLET-SEARCH.md): the books and handwriting of one account in the built-in search.
+- [Ways to the library](docs/ROUTES.md): Windows app, USB and Wi-Fi, without duplicates.
 - [Typography](docs/CJK.md): five CJK regions, true bold and regular fonts, language-tag styles and a generated proof. No book is included.
 - [Library](docs/LIBRARY.md): private, read-only OPDS navigation and acquisition. Off by default. No note feeds.
 - [Notes](docs/NOTES.md): local snapshot intake, search, corrections and selective Markdown export. [Ink](docs/INK.md) describes the authorisation boundary.
