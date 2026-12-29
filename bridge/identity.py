@@ -66,7 +66,7 @@ READABLE = {
     "item_files": {"item_id", "sha256"},
     "file_editions": {"sha256", "next"},
     "page_cuts": {"sha256", "made"},
-    "remarkable_documents": {"id", "status", "item_id"},
+    "remarkable_documents": {"id", "status", "item_id", "reason"},
 }
 FUNCTIONS = {"json_extract", "json_valid", "julianday", "min"}
 RECORD = "SELECT target_id, created_at FROM audit_log WHERE action='user.bootstrap_admin' ORDER BY id LIMIT 1"
