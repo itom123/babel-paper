@@ -3,6 +3,8 @@ import json
 import os
 import tempfile
 import unittest
+import zlib
+from unittest import mock
 from uuid import uuid4
 
 from ink.batch import process, read_lines
@@ -56,6 +58,12 @@ class Batch(unittest.TestCase):
             return [{'ja': '三'}]
         self.assertEqual(process(self.index, '7', languages=['ko', 'ja'], recognise=retry), 1)
         self.assertEqual(process(self.index, '7', languages=['ko', 'ja'], recognise=self.fail), 0)
+
+    def test_damaged_ink_is_held_and_does_not_stop_the_queue(self):
+        with mock.patch('ink.batch.unpack', side_effect=zlib.error('damaged')):
+            self.assertEqual(process(self.index, '7', languages=['ko'], recognise=self.fail), 1)
+        self.assertEqual(self.index.conn.execute('SELECT status FROM ink_candidates').fetchone()[0], 'held')
+        self.assertEqual(process(self.index, '7', languages=['ko'], recognise=self.fail), 0)
 
     def test_failures_are_bounded(self):
         def broken(rows):

@@ -52,6 +52,7 @@ class Document(NamedTuple):
     is_trashed: bool
     pages: tuple[Page, ...] = ()
     unlisted: int = 0
+    absent: tuple[str, ...] = ()
 
 
 def read_json(path: Path) -> dict:
@@ -154,7 +155,7 @@ class Snapshot:
         loose = {Path(one).stem for one in held if one.endswith(".rm") and PAGE.fullmatch(Path(one).stem)} - set(order) - gone
         if not order and not gone:
             order, loose = dict.fromkeys(sorted(loose, key=lambda one: (len(one), one))), set()
-        pages = []
+        pages, absent = [], []
         for number, (page, source) in enumerate(order.items(), 1):
             if not PAGE.fullmatch(page):
                 raise Unreadable("a page has an unknown kind of name")
@@ -162,7 +163,9 @@ class Snapshot:
             parts = {part: file for part, file in found.items() if file}
             if "ink" in parts or "highlights" in parts:
                 pages.append(Page(page, number, source + 1 if kind == "pdf" and source is not None and source >= 0 else None, parts))
-        return Document(name, self.title(name), folder, kind, modified_ms, False, tuple(pages), len(loose))
+            else:
+                absent.append(page)
+        return Document(name, self.title(name), folder, kind, modified_ms, False, tuple(pages), len(loose), tuple(absent))
 
     def documents(self) -> Iterator[Document | tuple[str, str]]:
         for name in self.names():

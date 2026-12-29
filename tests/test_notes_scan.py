@@ -162,6 +162,30 @@ class Scanning(NotesCase):
         self.tablet.page(name, new_name(), MadePage().text("no list names this page"))
         self.assertEqual((self.scan().unlisted, self.texts("names")), (1, []))
 
+    def test_a_deleted_page_leaves_the_search_in_a_part_scan(self):
+        for listing in ("cPages", "pages"):
+            with self.subTest(listing):
+                name, pages = self.tablet.document(listing, MadePage().text(f"{listing}first"), MadePage().text(f"{listing}second"), listing=listing)
+                self.scan()
+                self.tablet.order(name, pages[1:], listing=listing)
+                self.tablet.describe(name, listing)
+                self.assertEqual(self.scan(part=True).problems, [])
+                self.assertEqual((self.texts(f"{listing}first"), self.texts(f"{listing}second")), ([], [f"{listing}second"]))
+
+    def test_a_listed_page_without_its_file_stays_and_is_reported(self):
+        name, pages = self.tablet.document("a", MadePage().text("first"), MadePage().text("second"), None)
+        self.assertEqual(self.scan().problems, [])
+        held = self.tablet.root / name / f"{pages[0]}.rm"
+        data = held.read_bytes()
+        held.unlink()
+        self.tablet.describe(name, "a")
+        for part in (True, False):
+            with self.subTest(part=part):
+                self.assertEqual([(one.document_id, one.page_id) for one in self.scan(part=part).problems], [(name, pages[0])])
+                self.assertEqual((self.texts("first"), self.texts("second")), (["first"], ["second"]))
+        held.write_bytes(data)
+        self.assertEqual((self.scan().problems, self.texts("first")), ([], ["first"]))
+
     def test_all_kinds_of_page_lists_are_read(self):
         for listing in ("cPages", "pages", "both"):
             with self.subTest(listing):
