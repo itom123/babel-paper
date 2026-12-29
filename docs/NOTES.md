@@ -185,3 +185,19 @@ The built-in reader follows the format as `rmscene` 0.8.0 reads it. `rmscene` is
 - Books are not copied: no PDF and no EPUB.
 
 Scan the copy, not the two sources. [All ways to the library](ROUTES.md) are on a page of their own. Keep it in a folder that only the owner can open.
+
+## Notes in an EPUB
+
+The tablet makes its own pages from an EPUB, and other pages after each change of the text size. Thus a page number means nothing in another place. `notes/tied.py` ties each note to **words**. It reads the pages that the tablet made (`<document>.pdf`) only for this, and keeps no copy of them.
+
+| Note | What is kept |
+| --- | --- |
+| Highlight (`lit`) | Its words, and 80 letters before and after |
+| Line under words, ring around words (`on`) | The words, and each point of the stroke as a place between their letters and a height above their line |
+| Line beside a paragraph (`by`) | The sentences beside it, the side, and the shape |
+| Handwriting (`note`) | The words of the line beside it, and the strokes as they are |
+
+- A page that was added has no words. Its notes stand after the last words before it.
+- The pages are right only if their number is the one that the document names (`cPages.original` or `originalPageCount`). If not, or if they are not there, highlights keep their words and ink waits. The next run tries again.
+- It needs `pypdfium2`. Without it, only highlights are tied.
+- Measured on 29 December 2026 with all 73 real books, numbers only: 3,637 of 3,641 notes find their place in the text of the original EPUB. Of 1,482 highlights, 1,469 lie on their words, 12 stand beside them, and one is not found.

@@ -169,6 +169,12 @@ class Snapshot:
                 absent.append(page)
         return Document(name, self.title(name), folder, kind, modified_ms, False, tuple(pages), len(loose), tuple(absent))
 
+    def order(self, name: str) -> tuple[dict[str, int | None], int | None]:
+        content = read_json(self.root / f"{name}.content")
+        held = content.get("cPages")
+        count = whole(newest(held, "original")) if isinstance(held, dict) else None
+        return listed(content)[0], count if count is not None else whole(content.get("originalPageCount"))
+
     def documents(self) -> Iterator[Document | tuple[str, str]]:
         for name in self.names():
             try:
