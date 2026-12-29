@@ -1,7 +1,7 @@
 #!/bin/bash
 set -u
 umask 077
-export LC_ALL=C.UTF-8
+export LC_ALL=C
 place=${BABEL_PLACE:-/home/root/babel-library}
 documents=${BABEL_DOCUMENTS:-/home/root/.local/share/remarkable/xochitl}
 still=${BABEL_STILL:-60}
