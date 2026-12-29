@@ -38,6 +38,15 @@ listing() {
   find . -path "./${1:-}*" -type f ! -name '*.pdf' ! -name '*.epub' -exec stat -c '%n %s %Y' {} + | sed 's|^\./||' |
     grep -E "^$id(\.(metadata|content|pagedata)|/$page(\.rm|-metadata\.json)|\.highlights/$page\.json) " | sort
 }
+send_file() {
+  local name=$1 way=$2 size=$3 sum=$4 at
+  : > "$work/part"
+  at=$(post "$way/$name/$sum/$size/ask" "$work/part") || return 1
+  while [[ "$at" =~ ^[0-9]+$ ]] && [ "$at" -lt "$size" ]; do
+    dd if="$name" of="$work/part" bs=$mebibyte skip=$((at / mebibyte)) count="$parts" 2>/dev/null
+    at=$(post "$way/$name/$sum/$size/$at" "$work/part") || return 1
+  done
+}
 is_still_so() { listing "$document" | cmp -s - "$work/listed"; }
 listing > "$work/now"
 not_in "$sent" "$work/now" > "$work/new"
@@ -63,6 +72,19 @@ for document in $(cut -c1-36 "$work/new" | sort -u); do
   send_document
   case $? in 1) exit 1 ;; 2) later=75; continue ;; esac
   { awk -v id="$document" 'substr($0, 1, 36) != id' "$sent"; cat "$work/listed"; } | sort > "$work/sent" && mv "$work/sent" "$sent"
+  [ -f "$document.epub" ] && [ -f "$document.pdf" ] && ls "$document"/*.rm > /dev/null 2>&1 && echo "$document.pdf" >> "$place/renderings.wanted"
+done
+
+while [ -s "$place/renderings.wanted" ]; do
+  read -r name < "$place/renderings.wanted"
+  row=$(stat -c '%n %s %Y' "$name" 2>/dev/null)
+  if [ -n "$row" ] && ! grep -qxF "$row" "$place/renderings.sent" 2>/dev/null; then
+    size=$(stat -c %s "$name")
+    [ "$size" -gt $((128 * mebibyte)) ] || send_file "$name" renderings "$size" "$(sha256sum "$name" | cut -c1-64)" || exit 1
+    { grep -v "^$name " "$place/renderings.sent" 2>/dev/null; echo "$row"; } > "$work/rendered" && mv "$work/rendered" "$place/renderings.sent"
+  fi
+  grep -vxF "$name" "$place/renderings.wanted" > "$work/wanted"
+  mv "$work/wanted" "$place/renderings.wanted"
 done
 
 find . -maxdepth 1 \( -name '*.pdf' -o -name '*.epub' \) -exec stat -c '%n %s %Y' {} + | sort > "$work/books"
@@ -80,12 +102,7 @@ fi
 while read -r name; do
   read -r _ _ size _ sum < <(grep "^${name%.*} ${name##*.} " "$place/originals.sent")
   [ -n "${sum:-}" ] && [ "$(stat -c %s "$name" 2>/dev/null)" = "$size" ] || continue
-  : > "$work/part"
-  at=$(post "books/$name/$sum/$size/ask" "$work/part") || exit 1
-  while [[ "$at" =~ ^[0-9]+$ ]] && [ "$at" -lt "$size" ]; do
-    dd if="$name" of="$work/part" bs=$mebibyte skip=$((at / mebibyte)) count="$parts" 2>/dev/null
-    at=$(post "books/$name/$sum/$size/$at" "$work/part") || exit 1
-  done
+  send_file "$name" books "$size" "$sum" || exit 1
 done < "$place/originals.asked"
 rm -f "$place/originals.asked"
 exit "$later"

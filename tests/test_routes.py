@@ -131,6 +131,29 @@ class AllRoutes(IdentityCase):
         rows, last = self.over_usb()
         self.assertEqual((rows, last['finished'], last['clean'], self.names(), self.names(self.inbox / 'books')), ([], 1, 1, [], []))
 
+    def test_a_fetched_book_that_moves_gets_a_new_name_or_a_second_copy_stays_one_book(self):
+        shelf, desk = self.folder_in(self.device, 'Library of Babel'), self.folder_in(self.device, 'Desk')
+        book = self.library.book(pdf('fetched'))
+        name = self.document_in(self.device, 'pdf', pdf('fetched'), parent=shelf, modified=1000)
+        before = self.library_files()
+        moves = ({'parent': desk, 'modified': 2000}, {'parent': '', 'modified': 3000, 'title': 'My own name'}, {'parent': shelf, 'modified': 4000})
+        for step, more in enumerate(({'parent': shelf, 'modified': 1000}, *moves)):
+            self.document_in(self.device, 'pdf', None, name=name, **more)
+            for way in (self.over_wifi, self.over_usb):
+                _, said = way()
+                self.assertEqual((said.get('brought', 0), self.poured, self.names()), (0, [], []), step)
+            held = json.loads((self.mirror / f'{name}.metadata').read_text())
+            self.assertEqual((held['parent'], held['lastModified']), (more['parent'], str(more['modified'])))
+        self.document_in(self.device, 'pdf', pdf('fetched'), parent=desk, title='A second copy')
+        for way in (self.over_wifi, self.over_usb):
+            self.assertEqual(way()[1].get('brought', 0), 0)
+        self.assertEqual((self.library_files(), self.poured), (before, []))
+        self.assertTrue(book)
+
+    def library_files(self):
+        with sqlite3.connect(self.library.database) as conn:
+            return conn.execute('SELECT sha256, count(*) FROM item_files GROUP BY sha256 ORDER BY sha256').fetchall()
+
     def test_a_book_that_is_taken_is_not_brought_again(self):
         name = self.document_in(self.device, 'pdf', pdf('new'))
         for status in ('taken', 'double', 'left_out', 'known', 'added'):
