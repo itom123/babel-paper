@@ -60,8 +60,14 @@ class Exported(unittest.TestCase):
         text = (Path(__file__).resolve().parents[1] / "reader/library-search.qmd").read_text(encoding="utf-8")
         self.assertIn("searchListView.footer = babelRows", text)
         self.assertIn("delegate: ContentListItem", text)
-        for over in ("z: 2", "listViewHandler", "ListView {", "Rectangle {"):
+        for over in ("z: 2", "listViewHandler", "ListView {"):
             self.assertNotIn(over, text)
+        edges = text.split("Rectangle {")[1:]
+        self.assertEqual(len(edges), 1)
+        self.assertIn('id: babelEdge', edges[0])
+        self.assertIn('color: "transparent"', edges[0].split("}")[0])
+        self.assertIn("babelEdge.parent = usual.parent;", text)
+        self.assertIn("fold.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);", text)
 
     def test_only_wide_letters_of_current_pages_are_sent(self):
         with tempfile.TemporaryDirectory() as temp:
