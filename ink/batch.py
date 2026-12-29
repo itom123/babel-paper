@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import zlib
 
 from .candidates import LANGUAGES, normal
 from .recognise import invoke, packet
