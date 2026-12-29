@@ -20,7 +20,12 @@
       },
       "3.29.1.0": {
         "image": "remarkable-production-image-3.29.1.0-ferrari-public.swu",
-        "sha256": "b94772f860ba8273a35b0dea24d1b74c28b6e8af718f7767c7417687721e2401"
+        "sha256": "b94772f860ba8273a35b0dea24d1b74c28b6e8af718f7767c7417687721e2401",
+        "qt": "6.10.3",
+        "system": {
+          "/usr/bin/xochitl": "35e940d8acb3de0dfaf61f1a421d450e61dbaa915f885c818a2a3cc5c94c8ecd",
+          "/usr/lib/libQt6Core.so.6": "e872000b77055d4a50e2c8647f70a96cd3e2c274f89dd33aef4d4d9142543f61"
+        }
       },
       "3.30.0.121": {
         "qt": "6.10.3",

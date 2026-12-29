@@ -12,7 +12,7 @@ from device.facts import Facts
 from device.planner import Plan, SelectionError, make_plan, select
 from device.versions import Relation
 
-FACTS = Facts("reMarkable Ferrari", "aarch64", "3.29.1.0", 50_000_000)
+FACTS = Facts("reMarkable Ferrari", "aarch64", "3.29.1.0", 50_000_000, system=Profile.load().builds["3.29.1.0"].system)
 WRITERS = {"annotated-filter", "duplicate-annotated", "extract-pages", "bettertoc", "toc"}
 STAGING = "3.30.0.121"
 BASE = ["xovi", "xovi-extensions", "qt-resource-rebuilder"]
@@ -173,9 +173,14 @@ class Planning(unittest.TestCase):
         self.assertEqual(plan.summary()["tablet"]["qt"], "6.10.3")
         self.assertEqual(plan.summary()["status"]["staging"], self.profile.builds[STAGING].staging)
         for system in ({}, self.exact().system):
-            plan = self.plan(facts=replace(FACTS, system=system))
+            plan = self.plan(facts=replace(FACTS, firmware="3.29.0.153", system=system))
             self.assertEqual((plan.ready, plan.exact), (True, False))
             self.assertEqual(set(plan.summary()["tablet"]), {"machine", "arch", "firmware"})
+
+    def test_the_stable_build_is_checked_by_its_files(self) -> None:
+        self.assertEqual((self.plan().ready, self.plan().exact), (True, True))
+        self.blocked(self.plan(facts=replace(FACTS, system={})), "do not have the SHA-256 of /usr/bin/xochitl")
+        self.blocked(self.plan(facts=replace(FACTS, system=self.exact().system)), "is not the file of firmware 3.29.1.0")
 
     def test_package_range_stops_also_for_a_listed_build(self) -> None:
         self.profile = replace(self.profile, builds={"3.30.0.1": Build()})

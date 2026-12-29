@@ -1,4 +1,5 @@
 AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
+    IMPORT xofm.libs.library 1.0
     TRAVERSE FocusScope#search
         LOCATE AFTER ALL
         INSERT {
@@ -10,8 +11,12 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 property int rowHeight: 104
                 property int most: Qt.inputMethod.visible ? 3 : 8
                 property string asked: folded(searchHeader.text)
-                property var found: matches(asked)
+                property var pages: []
+                property var found: matches(asked).concat(written(asked))
                 property string notice: ""
+                property var links: ({})
+                property string waiting: ""
+                property int looks: 0
                 property bool shown: found.length > 0 && !!searchProperties.filterObject && searchProperties.filterObject.label === search._strAll
                 visible: shown
                 color: "white"
@@ -22,7 +27,9 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     bottom: parent.bottom
                     bottomMargin: Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
                 }
-                onAskedChanged: notice = ""
+                onAskedChanged: {
+                    if (!waiting) notice = "";
+                }
                 readonly property var unseen: new RegExp("[\\u0300-\\u036f\\u00ad\\u200b-\\u200d\\u2060\\ufeff]", "g")
                 readonly property var breaks: new RegExp("[\\s\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e\\u00a1-\\u00a9\\u00ab-\\u00b1\\u00b4-\\u00b8\\u00bb\\u00bf\\u2010-\\u206f\\u3000-\\u3004\\u3008-\\u3020\\u30fb\\uff00-\\uff0f\\uff1a-\\uff20]+", "g")
                 readonly property var wide: new RegExp("[\\u2e80-\\uffff]")
@@ -33,6 +40,8 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     return key.indexOf(" " + word) >= 0 || ((word.length >= 4 || wide.test(word)) && key.indexOf(word) >= 0);
                 }
                 function documentOf(book) {
+                    const link = links[book[5]];
+                    if (link && Library.entryForId(link)) return link;
                     for (let i = 0; i < book[3].length; ++i) {
                         if (Library.entryForId(book[3][i])) return book[3][i];
                     }
@@ -47,13 +56,62 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     }
                     return first.concat(rest);
                 }
+                function written(text) {
+                    if (text.length < 2 || !wide.test(text)) return [];
+                    const each = text.split(" "), rows = [];
+                    for (let i = 0; i < pages.length && rows.length < 200; ++i) {
+                        const page = pages[i];
+                        if (each.every(word => page[3].indexOf(word) >= 0) && Library.entryForId(page[0])) rows.push([page[1], "", "", [page[0]], "", "", page[2]]);
+                    }
+                    return rows;
+                }
                 function open(book) {
+                    if (book[6]) {
+                        search.windowNavigator.open("legacydevice/window/main", { documentId: book[3][0], page: book[6] - 1 });
+                        return;
+                    }
                     const id = documentOf(book);
-                    if (id) search.entityClicked(id, Entity.Type.File);
-                    else notice = qsTr("Not on this tablet yet");
+                    if (id) {
+                        search.entityClicked(id, Entity.Type.File);
+                        return;
+                    }
+                    if (!book[5] || waiting) return;
+                    waiting = book[5];
+                    looks = 0;
+                    notice = qsTr("Getting the book");
+                    keep("status", "");
+                    keep("wanted", book[5] + "\n" + String(book[0]).split("\n").join(" ") + "\n");
+                    babelWait.start();
+                }
+                function look(text) {
+                    const said = text.trim().split(" ");
+                    if (said[1] !== waiting || said[0] === "getting") return;
+                    babelWait.stop();
+                    waiting = "";
+                    if (said[0] === "done") {
+                        const known = Object.assign({}, links);
+                        known[said[1]] = said[2];
+                        links = known;
+                        notice = "";
+                        search.entityClicked(said[2], Entity.Type.File);
+                    } else {
+                        notice = said[2] === "connection" ? qsTr("No connection") : qsTr("The book did not arrive");
+                    }
                 }
                 Component.onCompleted: {
                     listViewHandler.anchors.bottomMargin = Qt.binding(() => babelLibrary.shown ? babelLibrary.height + babelLibrary.anchors.bottomMargin : 0);
+                    read("links", text => {
+                        const known = {};
+                        text.split("\n").forEach(line => {
+                            const pair = line.split(" ");
+                            if (pair.length === 2) known[pair[0]] = pair[1];
+                        });
+                        links = known;
+                    });
+                    read("handwriting.json", text => {
+                        const said = JSON.parse(text);
+                        if (said.version === 1) pages = said.pages;
+                    });
                     read("catalogue.json", text => {
                         take(text, false);
                         read("connection.json", said => read("catalogue.tag", tag => refresh(JSON.parse(said), tag)));
@@ -99,6 +157,21 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     request.setRequestHeader("Authorization", "Bearer " + connection.key);
                     if (tag && books.length > 0) request.setRequestHeader("If-None-Match", tag);
                     request.send();
+                }
+                Timer {
+                    id: babelWait
+                    interval: 1500
+                    repeat: true
+                    onTriggered: {
+                        babelLibrary.looks += 1;
+                        if (babelLibrary.looks > 600) {
+                            stop();
+                            babelLibrary.waiting = "";
+                            babelLibrary.notice = qsTr("The book did not arrive");
+                            return;
+                        }
+                        babelLibrary.read("status", babelLibrary.look);
+                    }
                 }
                 Rectangle {
                     width: parent.width
@@ -162,7 +235,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 width: parent.width
                                 elide: Text.ElideRight
                                 type: ArkControls.Label.LargeSubtle
-                                text: [babelRow.modelData[1], babelRow.modelData[2]].filter(part => !!part).join(" \u00b7 ")
+                                text: babelRow.modelData[6] ? qsTr("Possible handwriting") + " \u00b7 " + qsTr("Page") + " " + babelRow.modelData[6] : [babelRow.modelData[1], babelRow.modelData[2]].filter(part => !!part).join(" \u00b7 ")
                             }
                         }
                         MouseArea {

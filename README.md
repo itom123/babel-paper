@@ -2,7 +2,7 @@
 
 Reading and research tools for the full-size reMarkable Paper Pro. Keep the stock operating system, Connect and the official Windows app. Work on copies. No automatic tablet installation.
 
-**This is a host-side development build, not a firmware image.** No tablet build is certified. Check the [coordinator](COORDINATOR.md) before staging anything. [Open a case](https://github.com/itom123/babel-paper/issues/new/choose) with an invented example. Issues are public.
+**This is a development build, not a firmware image.** It is in use on firmware 3.29.1.0, and a person starts it after each restart of the tablet. No tablet build is certified. Check the [coordinator](COORDINATOR.md) before staging anything. [Open a case](https://github.com/itom123/babel-paper/issues/new/choose) with an invented example. Issues are public.
 
 ## Verify locally
 
@@ -18,6 +18,7 @@ The default suite does not need an account, a connected tablet or a real library
 ## Components
 
 - [Tablet](docs/DEVICE.md): offline model and software checks, extension plans, hashes, staging and recovery. `python -m device features` lists the available profiles.
+- [Search on the tablet](docs/TABLET-SEARCH.md): the books and handwriting of one account in the built-in search.
 - [Typography](docs/CJK.md): five CJK regions, true bold and regular fonts, language-tag styles and a generated proof. No book is included.
 - [Library](docs/LIBRARY.md): private, read-only OPDS navigation and acquisition. Off by default. No note feeds.
 - [Notes](docs/NOTES.md): local snapshot intake, search, corrections and selective Markdown export. [Ink](docs/INK.md) describes the authorisation boundary.
@@ -25,7 +26,7 @@ The default suite does not need an account, a connected tablet or a real library
 
 ## 简体中文使用说明
 
-- [使用说明：简体中文](docs/使用说明-简体中文.md)：当前功能、是否需要重启、CJK 阅读设置、PDF/Notebook/EPUB 分离规则和明天的安全检查步骤。
+- [使用说明：简体中文](docs/使用说明-简体中文.md)：怎么打开、怎么搜索、怎么取书，以及 PDF、笔记本和 EPUB 的规则。
 
 ## Maintenance
 
