@@ -339,6 +339,12 @@ class Ledger:
                 for one in ("DROP TABLE IF EXISTS listed", LISTED, "DROP VIEW IF EXISTS pdfs", PDFS):
                     self.conn.execute(one)
 
+    def remembered(self) -> list[Found]:
+        rows = self.conn.execute(
+            "SELECT k.document, k.kind, k.sha256, k.size, k.changed_ns FROM latest l JOIN known_files k USING (document, kind, size, changed_ns) WHERE k.is_whole=1 "
+            "UNION ALL SELECT document, kind, sha256, size, 0 FROM listed")
+        return [Found(*row, True) for row in rows]
+
     def list_again(self, found: Iterable[Found]) -> None:
         now = {(one.document_id, one.kind, one.size, one.sha256) for one in found}
         if now != set(self.conn.execute("SELECT document, kind, size, sha256 FROM listed")):
@@ -442,7 +448,7 @@ def _judge(conn: sqlite3.Connection, owner: Owner, found: list[Found], replaced:
 
 
 def audit(
-    snapshot: str | os.PathLike[str], database: str | os.PathLike[str], ledger: str | os.PathLike[str], *, full: bool = False, also: Iterable[Found] = (),
+    snapshot: str | os.PathLike[str], database: str | os.PathLike[str], ledger: str | os.PathLike[str], *, full: bool = False, also: Iterable[Found] = (), is_kept: bool = False,
 ) -> Audit:
     root, base, place = _local(snapshot), _local(database), _private(ledger)
     if place.is_relative_to(root) or place.is_relative_to(base.parent):
@@ -457,13 +463,15 @@ def audit(
     with Ledger(place, write=True) as kept:
         kept.bind(owner)
         scan = Scan(root, kept, full)
+        before = kept.remembered() if is_kept else []
         names = [name for name in held.names() if not held.above(name)[1]]
         found = [scan.document(name) for name in names]
         kept.show(found)
         replaced = {one.document_id for one in found if one.sha256 and kept.is_replaced(one)}
         there = {one.document_id for one in found if one.reason != "missing"}
         listed = {one.document_id: one for one in also if one.sha256 and one.document_id not in there}
-        kept.list_again(listed.values())
+        now = there | listed.keys()
+        kept.list_again([*listed.values(), *{one.document_id: one for one in before if one.document_id not in now}.values()])
         found = [one for one in found if one.document_id not in listed] + list(listed.values())
     identities = ask_library(base, lambda conn: _judge(conn, owner, found, replaced))
     if identities is None:

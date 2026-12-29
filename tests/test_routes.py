@@ -293,6 +293,33 @@ class AllRoutes(IdentityCase):
             with self.assertRaises(ValueError):
                 Routes(**{**dict(windows=self.windows, mirror=self.mirror, books=self.books, inbox=self.inbox, listing=self.routes.listing, database=self.library.database), inside: self.windows / 'x'})
 
+    def test_the_library_remembers_the_file_of_a_book_that_left_the_tablet(self):
+        ledger = self.home / 'private' / 'identity.sqlite3'
+        both = self.document_in(self.windows, 'pdf', pdf('in the app'))
+        novel = self.document_in(self.windows, 'epub', epub('a novel'))
+        for name in (both, novel):
+            for path in self.windows.glob(f'{name}.*'):
+                os.utime(path, (LATER, LATER))
+        only = self.document_in(self.device, 'pdf', pdf('only on the tablet'))
+
+        def look():
+            audit(self.windows, self.library.database, ledger, also=originals.as_found(self.routes.list_originals(self.run_there)), is_kept=True)
+            with sqlite3.connect(ledger) as conn:
+                return dict(conn.execute('SELECT document, sha256 FROM pdfs')), dict(conn.execute("SELECT document, sha256 FROM listed WHERE kind='epub'"))
+
+        wanted = {both: digest(pdf('in the app')), only: digest(pdf('only on the tablet'))}
+        before, _ = look()
+        self.assertEqual({name: before[name] for name in wanted}, wanted)
+        for path in (*self.device.glob(f'{only}.*'), *self.windows.glob(f'{both}.*'), *self.windows.glob(f'{novel}.*')):
+            path.unlink()
+        for _ in range(3):
+            pdfs, epubs = look()
+            self.assertEqual({name: pdfs.get(name) for name in wanted}, wanted)
+            self.assertEqual(epubs, {novel: digest(epub('a novel'))})
+        self.document_in(self.windows, 'pdf', pdf('in the app'), name=both)
+        os.utime(self.windows / f'{both}.pdf', (LATER, LATER))
+        self.assertEqual(look()[0][both], wanted[both])
+
     def test_a_listed_sum_is_only_true_as_long_as_it_is_listed(self):
         forged, ledger = str(uuid.uuid4()), self.home / 'private' / 'identity.sqlite3'
         self.library.book(pdf('a book'))
