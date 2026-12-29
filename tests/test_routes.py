@@ -206,10 +206,11 @@ class AllRoutes(IdentityCase):
         (notes / name / '1.rm').write_bytes(b'forged ink')
         self.routes.notes(None)
         self.assertEqual((self.mirror / name / '1.rm').read_bytes(), b'forged ink')
-        shutil.rmtree(self.inbox)
         self.over_usb()
+        self.assertEqual(self.names(notes), [name])
+        self.routes.notes(None)
         self.assertEqual(((self.mirror / name / '1.rm').read_bytes(), json.loads((self.mirror / f'{name}.metadata').read_text())['visibleName']), (b'real ink', 'Made up'))
-        self.assertEqual(self.routes.read_unsure(), set())
+        self.assertEqual(self.routes.read_unsure(), (set(), {name}))
 
     def test_descriptions_that_cannot_be_true_stop_nothing(self):
         good = self.document_in(self.device, 'pdf', pdf('good'))
@@ -302,6 +303,64 @@ class AllRoutes(IdentityCase):
         conn.executescript('DROP VIEW pdfs; DROP TABLE listed; CREATE VIEW pdfs AS SELECT 1 AS document;')
         audit(self.windows, self.library.database, ledger)
         self.assertEqual((conn.execute('SELECT document, sha256 FROM pdfs').fetchall(), len(before)), (before, 1))
+
+    def test_a_forged_page_leaves_the_index_when_the_cable_is_in(self):
+        from test_notes_made_up import MadePage
+
+        from notes import NoteIndex, scan
+        name = self.document_in(self.device, 'pdf', pdf('real'), modified=1000)
+        (self.device / f'{name}.content').write_text(json.dumps({'fileType': 'pdf', 'pages': ['1']}))
+        (self.device / name).mkdir()
+        (self.device / name / '1.rm').write_bytes(MadePage().text('real words').data())
+
+        def search(run):
+            self.routes.notes(run)
+            with NoteIndex(self.home / 'private' / 'notes.sqlite3', write=True) as index:
+                scan(index, self.mirror, '1', part=True, reader='builtin', sure=self.routes.settled())
+                self.routes.is_scanned()
+                return [len(index.search(words, viewer='1').hits) for words in ('real', 'forged')]
+        self.assertEqual(search(self.run_there), [1, 0])
+        notes = self.inbox / 'notes'
+        shutil.copytree(self.device / name, notes / name)
+        shutil.copyfile(self.device / f'{name}.content', notes / f'{name}.content')
+        (notes / name / '1.rm').write_bytes(MadePage().text('forged words').data())
+        self.document_in(notes, 'pdf', name=name, modified=int(time.time() * 1000))
+        (notes / f'{name}.content').write_text(json.dumps({'fileType': 'pdf', 'pages': ['1']}))
+        self.assertEqual(search(None), [0, 1])
+        self.assertEqual([search(self.run_there), search(None), self.routes.settled()], [[1, 0], [1, 0], set()])
+
+    def test_an_old_description_with_the_same_time_is_put_right_too(self):
+        name = self.document_in(self.device, 'pdf', pdf('real'), parent='trash')
+        self.over_usb()
+        notes = self.inbox / 'notes'
+        notes.mkdir(parents=True)
+        self.document_in(notes, 'pdf', name=name)
+        self.routes.notes(None)
+        self.over_usb()
+        self.routes.notes(None)
+        self.assertEqual(json.loads((self.mirror / f'{name}.metadata').read_text())['parent'], 'trash')
+
+    def test_a_page_that_just_arrived_is_not_cleaned(self):
+        name = self.document_in(self.device, 'pdf', pdf('new'))
+        self.over_wifi()
+        for path in self.inbox.rglob('*'):
+            os.utime(path, (1_600_000_000, 1_600_000_000))
+        (self.inbox / 'notes' / name).mkdir()
+        (self.inbox / 'notes' / name / '1.rm').write_bytes(b'just now')
+        self.routes.clean()
+        self.assertEqual(len(self.routes.sent_of(name)), 3)
+
+    def test_a_document_keeps_its_link_when_it_leaves_the_windows_folder(self):
+        name, ledger = self.document_in(self.windows, 'pdf', pdf('a book')), self.home / 'private' / 'identity.sqlite3'
+        os.utime(self.windows / f'{name}.pdf', (LATER, LATER))
+        audit(self.windows, self.library.database, ledger)
+        for path in self.windows.glob(f'{name}.*'):
+            path.unlink()
+        row = originals.Original(name, 'pdf', len(pdf('a book')), LATER, digest(pdf('a book')))
+        audit(self.windows, self.library.database, ledger, also=originals.as_found([row]))
+        conn = sqlite3.connect(ledger)
+        self.addCleanup(conn.close)
+        self.assertEqual(conn.execute('SELECT sha256 FROM pdfs WHERE document=?', (name,)).fetchall(), [(row.sha256,)])
 
 
 if __name__ == '__main__':

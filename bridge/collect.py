@@ -17,6 +17,7 @@ LIST = f"cd {FOLDER} && find . -type f ! -name '*.pdf' ! -name '*.epub'"
 SEND = f'cd {FOLDER} && tar -cf - -T -'
 MOST_BYTES = 64 * 1024 * 1024
 AT_ONCE = 2000
+DOCUMENTS_AT_ONCE = 50
 DAY_MS = 24 * 3600 * 1000
 
 
@@ -90,8 +91,8 @@ def last(name: str) -> int:
     return 2 if name.endswith('.metadata') else 1 if name.endswith('.content') else 0
 
 
-def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None) -> dict[str, int]:
-    is_tablet, unsure = is_tablet or is_first_voice, set() if unsure is None else unsure
+def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None, settled: set[str] | None = None) -> dict[str, int]:
+    is_tablet, unsure, settled = is_tablet or is_first_voice, set() if unsure is None else unsure, set() if settled is None else settled
     mirror.mkdir(parents=True, exist_ok=True, mode=0o700)
     counts, parts, about = Counter(documents=0, files=0), defaultdict(set), {}
     for name in source.listing():
@@ -104,20 +105,27 @@ def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool 
         elif before is None or now > before or is_first_voice and document in unsure or is_tablet and now == before and any(not (mirror / one).is_file() for one in parts[document]):
             about[name] = data, changed
         elif is_tablet and now == before:
-            counts['files'] += put(mirror / name, data, changed)
-    arrived = defaultdict(dict)
-    for name, data, changed in source.read(sorted(one for name in about for one in parts[name.removesuffix('.metadata')] if one != name)):
-        arrived[NAME.fullmatch(name)[1]][name] = data, changed
-    for name, said in about.items():
-        document = name.removesuffix('.metadata')
-        if parts[document] - arrived[document].keys() != {name}:
-            counts['incomplete'] += 1
-            continue
-        for one, (data, changed) in sorted({**arrived[document], name: said}.items(), key=lambda pair: (last(pair[0]), pair[0])):
-            counts['files'] += put(mirror / one, data, changed)
-        counts['documents'] += 1
-        if is_tablet and not is_first_voice:
-            unsure.add(document)
-        else:
-            unsure.discard(document)
+            is_new = put(mirror / name, data, changed)
+            counts['files'] += is_new
+            if is_new and not is_first_voice:
+                unsure.add(document)
+    names = sorted(about)
+    for start in range(0, len(names), DOCUMENTS_AT_ONCE):
+        chosen, arrived = names[start:start + DOCUMENTS_AT_ONCE], defaultdict(dict)
+        for name, data, changed in source.read(sorted(one for name in chosen for one in parts[name.removesuffix('.metadata')] if one != name)):
+            arrived[NAME.fullmatch(name)[1]][name] = data, changed
+        for name in chosen:
+            document = name.removesuffix('.metadata')
+            if parts[document] - arrived[document].keys() != {name}:
+                counts['incomplete'] += 1
+                continue
+            for one, (data, changed) in sorted({**arrived[document], name: about[name]}.items(), key=lambda pair: (last(pair[0]), pair[0])):
+                counts['files'] += put(mirror / one, data, changed)
+            counts['documents'] += 1
+            if is_tablet and not is_first_voice:
+                unsure.add(document)
+            elif document in unsure:
+                unsure.discard(document)
+                if is_first_voice:
+                    settled.add(document)
     return dict(counts)

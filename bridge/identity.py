@@ -40,7 +40,8 @@ PDFS = (
     "JOIN facts f ON f.name = 'account' WHERE k.kind = 'pdf' AND k.is_whole = 1 "
     "AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = k.document AND o.is_whole = 1 AND o.sha256 <> k.sha256) "
     "UNION ALL SELECT t.document, f.value, t.sha256, t.size, t.read_at FROM listed t JOIN facts f ON f.name = 'account' "
-    "WHERE t.kind = 'pdf' AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = t.document)"
+    "WHERE t.kind = 'pdf' AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.document = t.document) "
+    "AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = t.document AND o.is_whole = 1 AND o.sha256 <> t.sha256)"
 )
 SCHEMA = (
     "CREATE TABLE facts(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",
@@ -332,9 +333,10 @@ class Ledger:
                     self.conn.execute(one)
 
     def _renew(self) -> None:
-        if not self.conn.execute("SELECT 1 FROM sqlite_master WHERE name='listed'").fetchone():
+        there = dict(self.conn.execute("SELECT name, sql FROM sqlite_master WHERE name IN ('listed','pdfs')"))
+        if there != {"listed": LISTED, "pdfs": PDFS}:
             with self._writing():
-                for one in (LISTED, "DROP VIEW pdfs", PDFS):
+                for one in ("DROP TABLE IF EXISTS listed", LISTED, "DROP VIEW IF EXISTS pdfs", PDFS):
                     self.conn.execute(one)
 
     def list_again(self, found: Iterable[Found]) -> None:

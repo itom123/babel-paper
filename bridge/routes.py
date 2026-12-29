@@ -32,24 +32,49 @@ class Routes:
         self.unsure = listing.with_name("over-wifi.json")
 
     def notes(self, run: Callable[[str, bytes], bytes] | None) -> dict[str, dict[str, int]]:
-        unsure = self.read_unsure()
-        before = set(unsure)
+        unsure, settled = self.read_unsure()
+        before = set(unsure), set(settled)
         said = {"windows": collect(Local(self.windows), self.mirror, unsure=unsure)}
         try:
             if (self.inbox / "notes").is_dir():
                 said["wifi"] = collect(Local(self.inbox / "notes"), self.mirror, is_tablet=True, unsure=unsure)
             if run:
-                said["usb"] = collect(Tablet(run), self.mirror, is_first_voice=True, unsure=unsure)
+                said["usb"] = collect(Tablet(run), self.mirror, is_first_voice=True, unsure=unsure, settled=settled)
         finally:
-            if unsure != before:
-                keep(self.unsure, json.dumps(sorted(unsure)))
+            for document in settled - before[1]:
+                self.drop_notes(document)
+            if (unsure, settled) != before:
+                self.write_unsure(unsure, settled)
         return said
 
-    def read_unsure(self) -> set[str]:
+    def drop_notes(self, document: str) -> None:
+        for path in self.sent_of(document):
+            path.unlink(missing_ok=True)
+
+    def sent_of(self, document: str) -> list[Path]:
+        notes = self.inbox / "notes"
+        return [
+            path for pattern in (f"{document}.*", f"{document}/*", f"{document}.highlights/*") for path in notes.glob(pattern)
+            if path.is_file() and NAME.fullmatch(path.relative_to(notes).as_posix())]
+
+    def write_unsure(self, unsure: set[str], settled: set[str]) -> None:
+        keep(self.unsure, json.dumps({"unsure": sorted(unsure), "settled": sorted(settled)}))
+
+    def settled(self) -> set[str]:
+        return self.read_unsure()[1]
+
+    def is_scanned(self) -> None:
+        unsure, settled = self.read_unsure()
+        if settled:
+            self.write_unsure(unsure, set())
+
+    def read_unsure(self) -> tuple[set[str], set[str]]:
         try:
-            return {one for one in json.loads(self.unsure.read_text(encoding="ascii")) if re.fullmatch(UUID, one)}
-        except (OSError, ValueError, TypeError):
-            return set()
+            said = json.loads(self.unsure.read_text(encoding="ascii"))
+            unsure, settled = ({one for one in said[name] if re.fullmatch(UUID, one)} for name in ("unsure", "settled"))
+            return unsure, settled
+        except (OSError, ValueError, TypeError, KeyError):
+            return set(), set()
 
     def list_originals(self, run: Callable[[str, bytes], bytes] | None) -> list[originals.Original]:
         sent = self.inbox / "originals.txt"
@@ -92,10 +117,9 @@ class Routes:
         gone += [path for path in (self.inbox / "parts").glob("*") if path.is_file() and path.stat().st_mtime < late]
         notes = self.inbox / "notes"
         for about in notes.glob("*.metadata"):
-            sent, there = known(about), known(self.mirror / about.name)
-            if about.stat().st_mtime < late and (sent is None or there is not None and there >= sent):
-                gone += [path for path in notes.glob(f"{about.stem}*/*") if NAME.fullmatch(path.relative_to(notes).as_posix())]
-                gone += [path for path in notes.glob(f"{about.stem}.*") if path.is_file()]
+            sent, there, files = known(about), known(self.mirror / about.name), self.sent_of(about.stem)
+            if (sent is None or there is not None and there >= sent) and all(path.stat().st_mtime < late for path in files):
+                gone += files
         for path in gone:
             path.unlink(missing_ok=True)
         return len(gone)

@@ -12,7 +12,7 @@ VERSION = 1
 ORIGINALS = """
 SELECT o.sha256, o.document FROM originals o JOIN latest l
   ON l.document=o.document AND l.kind=o.kind AND l.size=o.size AND l.changed_ns=o.changed_ns
-WHERE o.is_whole=1 ORDER BY o.sha256, o.document
+WHERE o.is_whole=1 UNION SELECT sha256, document FROM listed ORDER BY 1, 2
 """
 
 

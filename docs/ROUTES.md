@@ -18,6 +18,10 @@ New books and notes can come over three ways. They all end in the same place, so
 6. **Only originals are books.** For an EPUB this is the EPUB, never the PDF that the tablet makes from it.
 7. **Nothing is deleted on the other side.** Only our own waiting folders are cleaned, after the library has decided about the book.
 
+## What comes over Wi-Fi is checked again
+
+A sending key could be stolen. Thus a document that changed over Wi-Fi is marked, and the next USB connection compares it with the tablet. The tablet wins, also in the search index. One thing stays open: a document that never was on the tablet stays in the private index until the owner cancels the key and removes it.
+
 ## Parts
 
 | Part | Task |
