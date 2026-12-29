@@ -173,3 +173,15 @@ python -m venv .venv-notes
 ## Credit
 
 The built-in reader follows the format as `rmscene` 0.8.0 reads it. `rmscene` is Copyright (c) 2023 Rick Lupton, MIT licence. The line heights for ink beside typed text come from `rmc` by the same author.
+
+## New notes without the Windows app
+
+`bridge.collect` keeps one private copy of the native note files. It takes them from the folder of the Windows app and straight from the tablet over USB. It never writes to either of them.
+
+- The tablet gets two commands: one lists files, the other sends the files that were asked for.
+- A document is taken only if its `lastModified` is newer, or if a page is absent in the copy. The metadata file is written last, so a copy that was cut short is tried again.
+- Nothing is deleted. An empty or reset tablet changes nothing.
+- Equal bytes keep their time, so the scan does not read them again.
+- Books are not copied: no PDF and no EPUB.
+
+Scan the copy, not the two sources. Keep it in a folder that only the owner can open.

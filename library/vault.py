@@ -40,6 +40,7 @@ SELECT i.id, i.owner_id, i.title, i.subtitle, i.authors, i.language, i.year, i.p
   i.keywords, i.subjects, i.description, i.abstract, i.visibility, i.created_at, i.updated_at,
   f.storage_key, f.original_filename, f.extension, f.size_bytes, f.sha256, k.details, k.kept_at {VAULT}
 """
+SUMS = f"SELECT i.id, f.sha256 {VAULT}"
 STORED = f"SELECT f.storage_key, f.original_filename, f.extension {VAULT} AND i.id=:item"
 LISTS = ("authors", "keywords", "subjects")
 OWN_WORDS = ("title", "subtitle", *LISTS, "language", "year", "publisher", "isbn", "journalName", "description", "abstract")
@@ -134,6 +135,10 @@ class Vault:
             if row["extension"].lower() in TYPES and self._root(row["storage_key"]):
                 first.setdefault(row["sha256"], row)
         return [_book(row, row["owner_id"] != owner) for row in first.values()]
+
+    def sums(self) -> dict[str, str]:
+        with self._open() as (connection, owner):
+            return dict(connection.execute(SUMS, {"owner": owner}).fetchall())
 
     def file(self, item_id: str) -> Stored | None:
         with self._open() as (connection, owner):

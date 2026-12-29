@@ -1,0 +1,177 @@
+AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
+    TRAVERSE FocusScope#search
+        LOCATE AFTER ALL
+        INSERT {
+            Rectangle {
+                id: babelLibrary
+                objectName: "babelLibrary"
+                z: 2
+                property var books: []
+                property int rowHeight: 104
+                property int most: Qt.inputMethod.visible ? 3 : 8
+                property string asked: folded(searchHeader.text)
+                property var found: matches(asked)
+                property string notice: ""
+                property bool shown: found.length > 0 && !!searchProperties.filterObject && searchProperties.filterObject.label === search._strAll
+                visible: shown
+                color: "white"
+                height: shown ? babelTitle.height + Math.min(most, found.length) * rowHeight + 32 : 0
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                    bottomMargin: Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
+                }
+                onAskedChanged: notice = ""
+                readonly property var unseen: new RegExp("[\\u0300-\\u036f\\u00ad\\u200b-\\u200d\\u2060\\ufeff]", "g")
+                readonly property var breaks: new RegExp("[\\s\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e\\u00a1-\\u00a9\\u00ab-\\u00b1\\u00b4-\\u00b8\\u00bb\\u00bf\\u2010-\\u206f\\u3000-\\u3004\\u3008-\\u3020\\u30fb\\uff00-\\uff0f\\uff1a-\\uff20]+", "g")
+                readonly property var wide: new RegExp("[\\u2e80-\\uffff]")
+                function folded(text) {
+                    return String(text || "").normalize("NFKD").replace(unseen, "").normalize("NFKC").toLowerCase().split("\u00df").join("ss").replace(breaks, " ").trim();
+                }
+                function has(key, word) {
+                    return key.indexOf(" " + word) >= 0 || ((word.length >= 4 || wide.test(word)) && key.indexOf(word) >= 0);
+                }
+                function documentOf(book) {
+                    for (let i = 0; i < book[3].length; ++i) {
+                        if (Library.entryForId(book[3][i])) return book[3][i];
+                    }
+                    return "";
+                }
+                function matches(text) {
+                    if (text.length < 2) return [];
+                    const each = text.split(" "), first = [], rest = [];
+                    for (let i = 0; i < books.length; ++i) {
+                        const key = books[i][4];
+                        if (each.every(word => has(key, word))) (key.indexOf(" " + text) === 0 ? first : rest).push(books[i]);
+                    }
+                    return first.concat(rest);
+                }
+                function open(book) {
+                    const id = documentOf(book);
+                    if (id) search.entityClicked(id, Entity.Type.File);
+                    else notice = qsTr("Not on this tablet yet");
+                }
+                Component.onCompleted: {
+                    listViewHandler.anchors.bottomMargin = Qt.binding(() => babelLibrary.shown ? babelLibrary.height + babelLibrary.anchors.bottomMargin : 0);
+                    read("catalogue.json", text => {
+                        take(text, false);
+                        read("connection.json", said => read("catalogue.tag", tag => refresh(JSON.parse(said), tag)));
+                    });
+                }
+                readonly property string folder: "file:///home/root/babel-library/"
+                function read(name, then) {
+                    const request = new XMLHttpRequest();
+                    request.onreadystatechange = () => {
+                        if (request.readyState !== XMLHttpRequest.DONE) return;
+                        try {
+                            then(request.responseText);
+                        } catch (trouble) {
+                            console.log("babel library: no " + name);
+                        }
+                    };
+                    request.open("GET", folder + name);
+                    request.send();
+                }
+                function take(text, isNew) {
+                    const said = JSON.parse(text);
+                    if (said.version !== 1 || !Array.isArray(said.books) || (isNew && said.books.length === 0)) return false;
+                    books = said.books;
+                    console.log("babel library: " + books.length + " books" + (isNew ? " from the library" : ""));
+                    return true;
+                }
+                function keep(name, text) {
+                    const request = new XMLHttpRequest();
+                    request.open("PUT", folder + name);
+                    request.send(text);
+                }
+                function refresh(connection, tag) {
+                    if (String(connection.address).indexOf("https:") !== 0) return;
+                    const request = new XMLHttpRequest();
+                    request.onreadystatechange = () => {
+                        if (request.readyState !== XMLHttpRequest.DONE) return;
+                        console.log("babel library: answer " + request.status);
+                        if (request.status !== 200 || !take(request.responseText, true)) return;
+                        keep("catalogue.json", request.responseText);
+                        keep("catalogue.tag", request.getResponseHeader("ETag") || "");
+                    };
+                    request.open("GET", connection.address + "/api/v2/tablet/catalogue");
+                    request.setRequestHeader("Authorization", "Bearer " + connection.key);
+                    if (tag && books.length > 0) request.setRequestHeader("If-None-Match", tag);
+                    request.send();
+                }
+                Rectangle {
+                    width: parent.width
+                    height: 2
+                    color: "black"
+                }
+                Item {
+                    id: babelTitle
+                    height: 96
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        leftMargin: Values.navigatorMargin
+                        rightMargin: Values.navigatorMargin
+                    }
+                    ArkControls.Title {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        type: ArkControls.Title.Large
+                        text: qsTr("Library of Babel")
+                    }
+                    ArkControls.Label {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        type: ArkControls.Label.LargeSubtle
+                        text: babelLibrary.notice || String(babelLibrary.found.length)
+                    }
+                }
+                ListView {
+                    id: babelRows
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: babelTitle.bottom
+                        bottom: parent.bottom
+                        bottomMargin: 32
+                        leftMargin: Values.navigatorMargin
+                        rightMargin: Values.navigatorMargin
+                    }
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: babelLibrary.found
+                    delegate: Item {
+                        id: babelRow
+                        required property var modelData
+                        readonly property bool isHere: babelLibrary.documentOf(modelData) !== ""
+                        width: babelRows.width
+                        height: babelLibrary.rowHeight
+                        Column {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            ArkControls.Label {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                type: ArkControls.Label.LargeStrong
+                                opacity: babelRow.isHere ? 1 : 0.55
+                                text: babelRow.modelData[0]
+                            }
+                            ArkControls.Label {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                type: ArkControls.Label.LargeSubtle
+                                text: [babelRow.modelData[1], babelRow.modelData[2]].filter(part => !!part).join(" \u00b7 ")
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: babelLibrary.open(babelRow.modelData)
+                        }
+                    }
+                }
+            }
+        }
+    END TRAVERSE
+END AFFECT

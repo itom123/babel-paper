@@ -1,0 +1,58 @@
+# Library of Babel in the tablet search
+
+`reader/library-search.qmd` adds one section to the search of the tablet. It shows the books of the owner. The results of the tablet stay as they are.
+
+`library.tablet.make` writes the catalogue for it: title, authors, year, search words, and the tablet documents with exactly the same file. The catalogue has no file names, checksums, descriptions or notes. Keep it in `/home/root/babel-library/catalogue.json`, readable only by root.
+
+State on 29 December 2026: version 1 loads on 3.29.1.0 without a warning. A person has not yet checked the search on the screen.
+
+## Connection to one account
+
+`/home/root/babel-library/connection.json` has the `https` address of the library and the key of this tablet. Only root can read it. Bring it over USB. The key is for one account and can only read its books. The library can cancel it.
+
+Each time the search opens, the tablet shows its own copy first and then asks for a newer list. Without a network, or with a cancelled key, the copy stays. An empty answer never replaces the copy.
+
+## Rules for each later step
+
+1. **One file is one book.** The SHA-256 of the original file decides. A title never links two files.
+2. **A book that the Library sends keeps its bytes.** When it returns from the tablet, the intake finds the same SHA-256 and adds nothing.
+3. **Nothing is deleted on the other side.** A book that is absent on the tablet stays in the Library. An empty or reset tablet is not a reason to remove a note, a link or a book.
+4. **Notes are private.** Only the owner finds them in the Library, until the owner shares one page.
+5. **An EPUB has no common page numbers.** Only a PDF with the same file opens at the same page.
+6. **Handwriting results are possible matches** until a person confirms them.
+7. **The Library stays closed to the network.** A download needs an encrypted connection and a key for this tablet that can only read the books of the owner and that the owner can cancel.
+
+## Order of work
+
+1. Titles and authors on the tablet, without a network.
+2. Notes in the main search of the Library, also possible handwriting.
+3. New notes from the tablet without the Windows app, with a read-only copy: `bridge.collect`.
+4. Get a book from a search result.
+5. Notes, and later the text of books, in the search on the tablet.
+
+## Planned: a separate index for converted EPUB files
+
+The tablet makes its own PDF from each EPUB, and makes it again when the owner changes the text size. It is a different way to read, with its own pages. The owner wants to find the research notes in it, for a long time. It must not touch the EPUBs of the library.
+
+**Principle:** this is an index of notes, not a collection of files. It is a system of its own, for the owner only.
+
+| Question | Decision |
+| --- | --- |
+| What does it keep? | The words of the notes: highlights, typed text and possible handwriting, with the date and the text around them |
+| Does it keep the PDF? | No. The PDF changes too often. Only a picture of a page with notes, if the owner wants it |
+| What identifies a note? | The document on the tablet and the note itself. Not the page number and not the checksum of the PDF |
+| What if the tablet makes the PDF again? | The note stays one note. Its page is updated. The version in which it was written is kept |
+| How does it meet the library? | A result can name the EPUB with exactly the same file. It changes nothing in that book: no page, no layout, no reading position |
+| Who sees it? | Only the owner. It has no share button |
+
+**The intake of books does not change.** It takes the original EPUB of the tablet first and always. The converted PDF is never a book, also if it arrives first or alone.
+
+Order of work, later:
+
+1. Give each note a name that survives a new PDF. Test with made-up documents in three text sizes.
+2. Join the notes of all versions into one list without repeats.
+3. Show them as their own group, "Reading notes", in the search of the library, and then of the tablet.
+4. Open the document on the tablet at the current page of the note.
+5. Optional: find the sentence in the EPUB of the library, and only show it if there is exactly one place.
+
+It is complete when a note is found one time after three changes of the text size, and the vault and all EPUB pages are the same as before.
