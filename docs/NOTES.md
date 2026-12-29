@@ -201,3 +201,10 @@ The tablet makes its own pages from an EPUB, and other pages after each change o
 - The pages are right only if their number is the one that the document names (`cPages.original` or `originalPageCount`). If not, or if they are not there, highlights keep their words and ink waits. The next run tries again.
 - It needs `pypdfium2`. Without it, only highlights are tied.
 - Measured on 29 December 2026 with all 73 real books, numbers only: 3,637 of 3,641 notes find their place in the text of the original EPUB. Of 1,482 highlights, 1,469 lie on their words, 12 stand beside them, and one is not found.
+
+## Colours
+
+A mark has a colour number and, since firmware 3.6, a value. The names are those of reMarkable: 0 Black, 1 Gray, 2 White, 3 HighlighterYellow, 4 HighlighterGreen, 5 HighlighterPink, 6 Blue, 7 Red, 8 HighlighterStackedGray, 9 ArgbCode, 10 Green, 11 Cyan, 12 Magenta, 13 Yellow, 14 HighlighterBlue, 15 HighlighterOrange, 16 HighlighterGray.
+
+- Only number 9 always uses the value. For all others, a value of 0, 0, 0 means that no value was given, and the number counts. On 29 December 2026 this was so for 1,617 real highlights. They had been read as black.
+- A paint that is not opaque keeps its alpha as a fourth pair of digits (`#211e1c40`).

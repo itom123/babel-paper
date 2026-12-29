@@ -23,12 +23,13 @@ LINE_HEIGHTS = {"heading": 150.0, "bullet": 35.0, "bullet2": 35.0, "checkbox": 3
 STYLES = {0: "plain", 1: "plain", 2: "heading", 3: "bold", 4: "bullet", 5: "bullet2", 6: "checkbox", 7: "checked"}
 COLOURS = {
     0: "black", 1: "grey", 2: "white", 3: "yellow", 4: "green", 5: "pink", 6: "blue", 7: "red", 8: "grey",
-    9: "highlight", 10: "green", 11: "cyan", 12: "magenta", 13: "yellow",
+    9: "highlight", 10: "green", 11: "cyan", 12: "magenta", 13: "yellow", 14: "blue", 15: "orange", 16: "grey",
 }
 PAINT = {
     0: "#000000", 1: "#909090", 2: "#ffffff", 3: "#fbf719", 4: "#a1d87d", 5: "#ffc0cb", 6: "#4e69c9", 7: "#b33e39", 8: "#7d7d7d",
-    9: "#ffed75", 10: "#a1d87d", 11: "#8bd0e5", 12: "#b782cd", 13: "#f7e851",
+    9: "#ffed75", 10: "#a1d87d", 11: "#8bd0e5", 12: "#b782cd", 13: "#f7e851", 14: "#beeafe", 15: "#ffc38c", 16: "#c7c7c6",
 }
+OWN_COLOUR = 9
 Id = tuple[int, int]
 
 
@@ -85,12 +86,22 @@ def name_of(item: Id) -> str:
     return f"{item[0]}:{item[1]}"
 
 
+def is_given(number: int, rgba: tuple[int, int, int, int] | None) -> bool:
+    return bool(rgba) and (number == OWN_COLOUR or any(rgba[:3]))
+
+
+def hex_of(rgba: tuple[int, int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*rgba[:3])
+
+
 def colour_of(number: int, rgba: tuple[int, int, int, int] | None = None) -> str:
-    return "#{:02x}{:02x}{:02x}".format(*rgba[:3]) if rgba else COLOURS.get(number, f"colour {number}")
+    return hex_of(rgba) if is_given(number, rgba) else COLOURS.get(number, f"colour {number}")
 
 
 def paint_of(number: int, rgba: tuple[int, int, int, int] | None = None) -> str:
-    return "#{:02x}{:02x}{:02x}".format(*rgba[:3]) if rgba else PAINT.get(number, PAINT[0])
+    if not is_given(number, rgba):
+        return PAINT.get(number, PAINT[0])
+    return hex_of(rgba) + (f"{rgba[3]:02x}" if 0 < rgba[3] < 255 else "")
 
 
 def on_page(places: Iterable[tuple[float, ...]]) -> tuple[tuple[float, ...], ...]:
