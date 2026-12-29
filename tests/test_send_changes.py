@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from uuid import uuid4
@@ -41,7 +42,7 @@ class Sent(unittest.TestCase):
         tool = self.home / 'bin' / 'wget'
         tool.write_text(WGET)
         tool.chmod(0o755)
-        for name in ('originals.sh', 'send-changes.sh'):
+        for name in ('originals.sh', 'send-changes.sh', 'send-when-still.sh'):
             shutil.copy(READER / name, self.place / name)
         self.reading, self.key = 'bt_' + 'r' * 43, 'bt_' + 's' * 43
         self.connect(send=self.key)
@@ -94,8 +95,50 @@ class Sent(unittest.TestCase):
 
     def test_a_page_in_use_waits(self):
         self.document(age=5)
-        self.run_script()
+        self.assertEqual((self.run_script().returncode, self.asked), (75, []))
+
+    def when_still(self, **more):
+        return self.run_script('send-when-still.sh', **{'BABEL_STILL': '3', 'BABEL_ONLINE': 'true', **more})
+
+    def test_it_waits_until_nobody_writes_and_then_sends_one_time(self):
+        name = self.document(age=0)
+        began = time.monotonic()
+        self.assertEqual(self.when_still().returncode, 0)
+        self.assertGreaterEqual(time.monotonic() - began, 1.5)
+        self.assertEqual(self.asked.count(f'notes/{name}.metadata'), 1)
+        self.stamp([self.documents], 600)
+        self.when_still()
         self.assertEqual(self.asked, [])
+
+    def test_a_page_that_is_newer_than_its_folder_is_sent_too(self):
+        name = self.document()
+        page = self.documents / name / '1.rm'
+        self.when_still()
+        page.write_bytes(b'more ink')
+        self.stamp([page], 0)
+        self.stamp([self.documents], 600)
+        self.assertEqual(self.when_still().returncode, 0)
+        self.assertEqual((self.fake / 'notes' / name / '1.rm').read_bytes(), b'more ink')
+
+    def test_without_a_network_it_sends_nothing_and_ends(self):
+        self.document()
+        self.stamp([self.documents], 600)
+        self.assertEqual((self.when_still(BABEL_ONLINE='false').returncode, self.asked), (0, []))
+
+    def test_without_the_library_it_ends_and_tries_again_later(self):
+        name = self.document()
+        self.stamp([self.documents], 600)
+        (self.fake / 'fail').write_text('notes')
+        self.assertEqual(self.when_still().returncode, 1)
+        (self.fake / 'fail').unlink()
+        self.when_still()
+        self.assertEqual(self.asked[-1], f'notes/{name}.metadata')
+
+    def test_a_clock_that_was_set_back_does_not_stop_it(self):
+        name = self.document()
+        self.stamp([self.documents], -5000)
+        self.assertEqual(self.when_still().returncode, 0)
+        self.assertEqual(self.asked[-1], f'notes/{name}.metadata')
 
     def test_a_page_that_is_written_during_a_send_is_not_lost(self):
         name = self.document(pages=('1', '2', '3'))
