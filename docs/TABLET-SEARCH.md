@@ -6,6 +6,12 @@
 
 State on 29 December 2026: version 1 loads on 3.29.1.0 without a warning. A person has not yet checked the search on the screen.
 
+## Connection to one account
+
+`/home/root/babel-library/connection.json` has the `https` address of the library and the key of this tablet. Only root can read it. Bring it over USB. The key is for one account and can only read its books. The library can cancel it.
+
+Each time the search opens, the tablet shows its own copy first and then asks for a newer list. Without a network, or with a cancelled key, the copy stays. An empty answer never replaces the copy.
+
 ## Rules for each later step
 
 1. **One file is one book.** The SHA-256 of the original file decides. A title never links two files.

@@ -54,18 +54,50 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 }
                 Component.onCompleted: {
                     listViewHandler.anchors.bottomMargin = Qt.binding(() => babelLibrary.shown ? babelLibrary.height + babelLibrary.anchors.bottomMargin : 0);
+                    read("catalogue.json", text => {
+                        take(text, false);
+                        read("connection.json", said => read("catalogue.tag", tag => refresh(JSON.parse(said), tag)));
+                    });
+                }
+                readonly property string folder: "file:///home/root/babel-library/"
+                function read(name, then) {
                     const request = new XMLHttpRequest();
                     request.onreadystatechange = () => {
                         if (request.readyState !== XMLHttpRequest.DONE) return;
                         try {
-                            const said = JSON.parse(request.responseText);
-                            if (said.version === 1) books = said.books;
-                            console.log("babel library: " + books.length + " books");
+                            then(request.responseText);
                         } catch (trouble) {
-                            console.warn("babel library: no catalogue");
+                            console.log("babel library: no " + name);
                         }
                     };
-                    request.open("GET", "file:///home/root/babel-library/catalogue.json");
+                    request.open("GET", folder + name);
+                    request.send();
+                }
+                function take(text, isNew) {
+                    const said = JSON.parse(text);
+                    if (said.version !== 1 || !Array.isArray(said.books) || (isNew && said.books.length === 0)) return false;
+                    books = said.books;
+                    console.log("babel library: " + books.length + " books" + (isNew ? " from the library" : ""));
+                    return true;
+                }
+                function keep(name, text) {
+                    const request = new XMLHttpRequest();
+                    request.open("PUT", folder + name);
+                    request.send(text);
+                }
+                function refresh(connection, tag) {
+                    if (String(connection.address).indexOf("https:") !== 0) return;
+                    const request = new XMLHttpRequest();
+                    request.onreadystatechange = () => {
+                        if (request.readyState !== XMLHttpRequest.DONE) return;
+                        console.log("babel library: answer " + request.status);
+                        if (request.status !== 200 || !take(request.responseText, true)) return;
+                        keep("catalogue.json", request.responseText);
+                        keep("catalogue.tag", request.getResponseHeader("ETag") || "");
+                    };
+                    request.open("GET", connection.address + "/api/v2/tablet/catalogue");
+                    request.setRequestHeader("Authorization", "Bearer " + connection.key);
+                    if (tag && books.length > 0) request.setRequestHeader("If-None-Match", tag);
                     request.send();
                 }
                 Rectangle {
