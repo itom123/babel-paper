@@ -1,0 +1,71 @@
+from pathlib import Path
+import json
+import os
+import tempfile
+import unittest
+from uuid import uuid4
+
+from ink.batch import process, read_lines
+from notes import NoteIndex, scan
+from notes.snapshot import Part
+from notes.scene import Unreadable
+from test_vectors import sample
+
+
+class Batch(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        base = Path(temp.name)
+        self.index = NoteIndex(base / 'index', write=True)
+        self.addCleanup(self.index.close)
+        self.root = base / 'snapshot'
+        self.root.mkdir()
+        self.doc = str(uuid4())
+        self.page = str(uuid4())
+        folder = self.root / self.doc
+        folder.mkdir()
+        self.file = folder / (self.page + '.rm')
+        self.file.write_bytes(sample())
+        (self.root / (self.doc + '.metadata')).write_text(json.dumps({'type': 'DocumentType'}))
+        (self.root / (self.doc + '.content')).write_text(json.dumps({'fileType': 'notebook', 'pages': [self.page]}))
+        scan(self.index, self.root, '7')
+
+    def test_file_changed(self):
+        with self.assertRaises(Unreadable):
+            Part(self.file, 1, 0).read()
+
+    def test_never_repeat_confirmed_or_examined_inputs(self):
+        def recognise(rows):
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['languages'], ['ja', 'ko'])
+            return [{'ja': '三', 'ko': ''}]
+
+        self.assertEqual(process(self.index, '8', languages=['ja'], recognise=self.fail), 0)
+        self.assertEqual(process(self.index, '7', languages=['ja', 'ko'], recognise=recognise), 1)
+        self.assertEqual(process(self.index, '7', languages=['ja', 'ko'], recognise=self.fail), 0)
+        self.assertEqual(self.index.search('三', viewer='7').total, 0)
+        ink = self.index.waiting_ink(owner='7')[0]
+        self.index.correct_ink('7', ink.digest, '三')
+        self.assertEqual(process(self.index, '7', languages=['en'], recognise=self.fail), 0)
+
+    def test_retry_only_the_language_that_failed(self):
+        process(self.index, '7', languages=['ko', 'ja'], recognise=lambda rows: [{'ko': '三', 'ja': None}])
+        def retry(rows):
+            self.assertEqual(rows[0]['languages'], ['ja'])
+            return [{'ja': '三'}]
+        self.assertEqual(process(self.index, '7', languages=['ko', 'ja'], recognise=retry), 1)
+        self.assertEqual(process(self.index, '7', languages=['ko', 'ja'], recognise=self.fail), 0)
+
+    def test_failures_are_bounded(self):
+        def broken(rows):
+            raise RuntimeError('busy')
+        for expected in (1, 1, 1, 0):
+            self.assertEqual(process(self.index, '7', languages=['ko'], recognise=broken), expected)
+        self.assertEqual(self.index.conn.execute('SELECT status FROM ink_candidates').fetchone()[0], 'held')
+
+    @unittest.skipUnless(os.environ.get('PAPER_INK_TEST') == '1', 'Requires native recognition')
+    def test_windows_batch(self):
+        self.assertEqual(process(self.index, '7', languages=['zh-Hans', 'ko', 'ja'], recognise=read_lines), 1)
+        answers = self.index.conn.execute('SELECT text FROM ink_candidates').fetchall()
+        self.assertEqual([x[0] for x in answers], ['三'] * 3)

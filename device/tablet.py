@@ -8,17 +8,17 @@ READ_FIRMWARE = """\
 version() {
   sed -n "s/^$1=//p" "$2" 2>/dev/null | tr -d "\\"'" | sed '/^$/d' | head -n 1
 }
-os=$(version REMARKABLE_RELEASE_VERSION @ROOT@/usr/share/remarkable/update.conf)
-[ -n "$os" ] || os=$(version IMG_VERSION @ROOT@/etc/os-release)
+os=$(version REMARKABLE_RELEASE_VERSION "@ROOT@/usr/share/remarkable/update.conf")
+[ -n "$os" ] || os=$(version IMG_VERSION "@ROOT@/etc/os-release")
 """
 
 FACTS = (
     READ_FIRMWARE
     + """\
-echo "machine=$(cat @ROOT@/sys/devices/soc0/machine)"
+echo "machine=$(cat "@ROOT@/sys/devices/soc0/machine")"
 echo "arch=$(uname -m)"
 echo "os=$os"
-echo "free_kb=$(df -Pk @ROOT@/home/root | awk 'NR == 2 { print $4 }')"
+echo "free_kb=$(df -Pk "@ROOT@/home/root" | awk 'NR == 2 { print $4 }')"
 for folder in @FOLDERS@; do
   [ ! -e "@ROOT@$folder" ] || echo "exists=$folder"
 done
@@ -33,7 +33,7 @@ START = (
     "#!/bin/sh\n"
     + READ_FIRMWARE
     + """\
-machine=$(cat @ROOT@/sys/devices/soc0/machine)
+machine=$(cat "@ROOT@/sys/devices/soc0/machine")
 if [ "$machine" != "@MACHINE@" ]; then
   echo "Stop. This bundle is for @MACHINE@, not for ${machine:-an unknown model}." >&2
   exit 1
@@ -43,11 +43,11 @@ if [ "$os" != "@FIRMWARE@" ]; then
   exit 1
 fi
 @SYSTEM@
-if [ ! -s @ROOT@/home/root/xovi/exthome/qt-resource-rebuilder/hashtab ]; then
+if [ ! -s "@ROOT@/home/root/xovi/exthome/qt-resource-rebuilder/hashtab" ]; then
   echo "Stop. There is no hash table. Run /home/root/xovi/rebuild_hashtable." >&2
   exit 1
 fi
-exec @ROOT@/home/root/xovi/start
+exec "@ROOT@/home/root/xovi/start"
 """
 )
 
@@ -64,7 +64,7 @@ ssh TABLET mkdir @COPY@ &&
 """
 
 UNPACK = """\
-cd @ROOT@/home/root &&
+cd "@ROOT@/home/root" &&
   [ ! -e xovi ] && [ ! -e shims ] && [ ! -e babel-paper ] &&
 @SYSTEM@
   echo "@DIGEST@  @COPY@/payload.tar" | sha256sum -c &&
@@ -82,10 +82,10 @@ systemctl cat xochitl.service | grep xovi.so
 """
 
 INVENTORY = """\
-cd @ROOT@/home/root
+cd "@ROOT@/home/root"
 sha256sum -c babel-paper/files.sha256 | grep -v ': OK$'
-cut -c 67- babel-paper/files.sha256 > @ROOT@/tmp/@COPY@.txt
-find @FOLDERS@ -type f | grep -vxFf @ROOT@/tmp/@COPY@.txt
+cut -c 67- babel-paper/files.sha256 > "@ROOT@/tmp/@COPY@.txt"
+find @FOLDERS@ -type f | grep -vxFf "@ROOT@/tmp/@COPY@.txt"
 """
 
 SAVE = """\
@@ -95,7 +95,7 @@ SAVE = """\
 """
 
 ARCHIVE = """\
-cd @ROOT@/home/root &&
+cd "@ROOT@/home/root" &&
   mkdir @ARCHIVE@ &&
   mv @FOLDERS@ @ARCHIVE@/
 """
