@@ -14,6 +14,8 @@ WGET = '''#!/bin/bash
 while [ $# -gt 0 ]; do case "$1" in --post-file) file=$2; shift 2;; --header) echo "$2" >> "$FAKE/headers"; case "$2" in X-Sum*) sum=${2#X-Sum: };; esac; shift 2;; -O|-T) shift 2;; -q) shift;; *) url=$1; shift;; esac; done
 path=${url#https://library.example/api/v2/tablet/inbox/}
 echo "$path" >> "$FAKE/asked"
+[ "$(tr -d '\\0' < "$file" | wc -c)" = "$(wc -c < "$file")" ] || exit 1
+openssl base64 -d -A -in "$file" -out "$FAKE/body"; file="$FAKE/body"
 [ "$(sha256sum "$file" | cut -c1-64)" = "$sum" ] || exit 1
 [ -x "$FAKE/meanwhile" ] && "$FAKE/meanwhile"
 [ -f "$FAKE/fail" ] && grep -q "$(cat "$FAKE/fail")" <<< "$path" && exit 1
@@ -27,7 +29,7 @@ esac
 '''
 
 
-@unittest.skipUnless(os.name == 'posix' and all(shutil.which(tool) for tool in ('bash', 'flock', 'awk')), 'Needs the tools of the tablet')
+@unittest.skipUnless(os.name == 'posix' and all(shutil.which(tool) for tool in ('bash', 'flock', 'awk', 'openssl')), 'Needs the tools of the tablet')
 class Sent(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -77,8 +79,9 @@ class Sent(unittest.TestCase):
         return done
 
     def test_only_changes_are_sent_and_the_description_comes_last(self):
-        name = self.document(pages=('1', '2'))
+        name = self.document(pages=('1', '2'), ink=b'ink\0with\0zeros')
         self.run_script()
+        self.assertEqual((self.fake / 'notes' / name / '1.rm').read_bytes(), b'ink\0with\0zeros')
         self.assertEqual(sorted(self.asked), sorted(f'notes/{name}{end}' for end in ('.content', '.metadata', '/1.rm', '/2.rm')))
         self.assertEqual(self.asked[-1], f'notes/{name}.metadata')
         self.run_script()
