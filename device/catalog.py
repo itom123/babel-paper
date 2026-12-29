@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from device.versions import Relation
@@ -116,19 +116,30 @@ class Feature:
 
 
 @dataclass(frozen=True)
+class Build:
+    qt: str = ""
+    system: dict[str, str] = field(default_factory=dict)
+    staging: str = ""
+
+
+@dataclass(frozen=True)
 class Profile:
     title: str
     package: str
     machine: str
     arch: str
     other_models: dict[str, str]
-    firmware: tuple[str, ...]
+    builds: dict[str, Build]
     foundation: tuple[str, ...]
     sets: dict[str, tuple[str, ...]]
     features: dict[str, Feature]
     risks: dict[str, str]
     refused: dict[str, str]
     palette: dict
+
+    @property
+    def firmware(self) -> tuple[str, ...]:
+        return tuple(self.builds)
 
     @classmethod
     def load(cls, path: Path = HERE / "profile.json") -> Profile:
@@ -150,7 +161,10 @@ class Profile:
             machine=data["model"]["machine"],
             arch=data["model"]["arch"],
             other_models=data["other_models"],
-            firmware=tuple(data["firmware"]["builds"]),
+            builds={
+                name: Build(item.get("qt", ""), item.get("system", {}), item.get("staging", ""))
+                for name, item in data["firmware"]["builds"].items()
+            },
             foundation=tuple(data["foundation"]),
             sets={name: tuple(items) for name, items in data["sets"].items()},
             features=features,

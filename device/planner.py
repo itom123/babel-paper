@@ -3,13 +3,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from device.catalog import Catalog, Feature, Package, Profile
+from device.catalog import Build, Catalog, Feature, Package, Profile
 from device.facts import Facts
 from device.versions import Relation
 
 SYSTEM = "remarkable-os"
 MODELS = ("rm1", "rm2", "rmpp", "rmppmove", "rmppure")
-SELECTED, COVERED, NEEDED = "selected", "covered", "needed"
+SELECTED, COVERED, NEEDED, ISOLATED = "selected", "covered", "needed", "isolated"
 
 
 class SelectionError(ValueError):
@@ -22,10 +22,15 @@ class Choice:
     state: str
     risks: dict[str, str]
     accepted: bool
+    reasons: tuple[str, ...] = ()
 
     @property
     def covered(self) -> bool:
         return self.state == COVERED
+
+    @property
+    def isolated(self) -> bool:
+        return self.state == ISOLATED
 
 
 @dataclass(frozen=True)
@@ -41,13 +46,28 @@ class Plan:
     def ready(self) -> bool:
         return not self.blocked
 
+    @property
+    def build(self) -> Build:
+        return self.profile.builds.get(self.facts.firmware, Build())
+
+    @property
+    def exact(self) -> bool:
+        return bool(self.build.system) and self.build.system.items() <= self.facts.system.items()
+
     def summary(self) -> dict:
+        exact = {"qt": self.build.qt, "system": self.build.system} if self.exact else {}
+        staging = {"staging": self.build.staging} if self.build.staging else {}
         return {
             "profile": self.profile.title,
             "ready": self.ready,
             "blocked": list(self.blocked),
-            "tablet": {"machine": self.facts.machine, "arch": self.facts.arch, "firmware": self.facts.firmware},
-            "status": {"recipe": "pinned", "tablet": "untested"},
+            "tablet": {
+                "machine": self.facts.machine,
+                "arch": self.facts.arch,
+                "firmware": self.facts.firmware,
+                **exact,
+            },
+            "status": {"recipe": "pinned", "tablet": "untested", **staging},
             "upstream": {"repository": self.catalog.repository, "commit": self.catalog.commit},
             "features": [
                 {
@@ -58,6 +78,7 @@ class Plan:
                     "risks": choice.risks,
                     "accepted": choice.accepted,
                     "note": choice.feature.note,
+                    **({"reasons": list(choice.reasons)} if choice.isolated else {}),
                 }
                 for choice in self.choices
             ],
@@ -82,6 +103,19 @@ def select(profile: Profile, chosen_set: str, added: Iterable[str] = (), removed
     return (set(profile.foundation) | set(profile.sets[chosen_set]) | added) - removed
 
 
+def build_problems(profile: Profile, facts: Facts) -> list[str]:
+    build = profile.builds.get(facts.firmware)
+    if build is None:
+        return [f"The firmware {facts.firmware} is not one of the known builds: {', '.join(profile.firmware)}."]
+    found = []
+    for file, expected in build.system.items():
+        if file not in facts.system:
+            found.append(f"The facts do not have the SHA-256 of {file}. Read the facts again.")
+        elif facts.system[file] != expected:
+            found.append(f"{file} is not the file of firmware {facts.firmware}.")
+    return found
+
+
 def tablet_problems(profile: Profile, facts: Facts) -> list[str]:
     found = []
     if facts.machine != profile.machine:
@@ -93,8 +127,7 @@ def tablet_problems(profile: Profile, facts: Facts) -> list[str]:
         )
     if facts.arch != profile.arch:
         found.append(f"The processor type is {facts.arch}, not {profile.arch}.")
-    if facts.firmware not in profile.firmware:
-        found.append(f"The firmware {facts.firmware} is not one of the known builds: {', '.join(profile.firmware)}.")
+    found.extend(build_problems(profile, facts))
     found.extend(f"{folder} is already on the tablet. The bundle does not mix with it." for folder in facts.folders)
     return found
 
@@ -168,11 +201,36 @@ def relation_problems(packages: list[Package], catalog: Catalog, profile: Profil
     return found
 
 
+def firmware_limits(catalog: Catalog, profile: Profile, facts: Facts, feature: Feature) -> tuple[str, ...]:
+    packages, _ = closure(catalog, feature.packages)
+    return tuple(
+        f"{package.name} needs {relation}."
+        for package in packages
+        for relation in package.depends
+        if relation.name == SYSTEM and relation.deny == present(relation, {}, catalog, profile, facts)
+    )
+
+
+def isolate(catalog: Catalog, profile: Profile, facts: Facts, names: set[str]) -> dict[str, tuple[str, ...]]:
+    build = profile.builds.get(facts.firmware)
+    if build is None or not build.staging:
+        return {}
+    limits = {name: firmware_limits(catalog, profile, facts, profile.features[name]) for name in names}
+    return {name: reasons for name, reasons in limits.items() if reasons}
+
+
 def make_plan(
-    catalog: Catalog, profile: Profile, facts: Facts, selected: set[str], accepted: Iterable[str] = ()
+    catalog: Catalog,
+    profile: Profile,
+    facts: Facts,
+    selected: set[str],
+    accepted: Iterable[str] = (),
+    named: Iterable[str] = (),
 ) -> Plan:
     blocked = tablet_problems(profile, facts)
     accepted = set(accepted)
+    isolated = isolate(catalog, profile, facts, selected - set(profile.foundation) - set(named))
+    selected = selected - set(isolated)
     covered = {name for name in selected if profile.features[name].covered_by in selected}
     wanted = [feature for name, feature in profile.features.items() if name in selected - covered]
     roots = [package for feature in wanted for package in feature.packages]
@@ -180,7 +238,9 @@ def make_plan(
     installed = {package.name for package in packages}
     choices = []
     for name, feature in profile.features.items():
-        if name in covered:
+        if name in isolated:
+            choices.append(Choice(feature, ISOLATED, {}, False, isolated[name]))
+        elif name in covered:
             choices.append(Choice(feature, COVERED, {}, False))
         elif name in selected:
             risks = feature_risks(catalog, profile, feature)

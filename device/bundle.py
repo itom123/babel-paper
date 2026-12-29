@@ -157,7 +157,8 @@ def presets(plan: Plan) -> dict[str, bytes]:
 
 def own_entries(plan: Plan) -> list[Entry]:
     texts = {f"palette/{name}": (0o644, data) for name, data in presets(plan).items()}
-    texts["start"] = (0o755, tablet.start_script(plan.profile.machine, plan.facts.firmware).encode())
+    start = tablet.start_script(plan.profile.machine, plan.facts.firmware, plan.build.system)
+    texts["start"] = (0o755, start.encode())
     return [
         Entry(home_path(f"{HOME}{OWN}/{name}"), mode, OWN, partial(bytes, data))
         for name, (mode, data) in texts.items()
@@ -254,6 +255,7 @@ def write_bundle(plan: Plan, files: dict[str, Path], folder: Path) -> dict:
         "checks": [
             {"feature": choice.feature.name, "check": check}
             for choice in plan.choices
+            if not choice.isolated
             for check in choice.feature.checks
         ],
         "links": [{"path": link.path, "target": link.target} for link in content.links],
@@ -262,15 +264,19 @@ def write_bundle(plan: Plan, files: dict[str, Path], folder: Path) -> dict:
     notes = [
         f"{choice.feature.title}: {choice.feature.note}"
         for choice in plan.choices
-        if choice.feature.note and not choice.covered
+        if choice.feature.note and not choice.covered and not choice.isolated
     ]
+    isolated = [f"{choice.feature.title}: {' '.join(choice.reasons)}" for choice in plan.choices if choice.isolated]
     text = tablet.runbook(
         plan.profile.title,
         plan.facts.firmware,
+        plan.build.system,
+        plan.build.staging,
         manifest["payload"]["sha256"],
         [name for name in content.folders if "/" not in name],
         list(presets(plan)),
         any(package.name == "koreader" for package in plan.packages),
+        isolated,
         notes,
     )
     write_text(folder / MANIFEST, json.dumps(manifest, indent=2) + "\n")

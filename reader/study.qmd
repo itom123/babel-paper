@@ -1,0 +1,154 @@
+AFFECT /qml/device/view/documentview/DocumentView.qml
+    TRAVERSE FocusScope#root
+        LOCATE AFTER ALL
+        INSERT {
+            Rectangle {
+                id: bpStudy
+                z: 12
+                property int workspace: 0
+                property bool expanded: false
+                property bool contents: false
+                property bool leftSide: false
+                property var pens: ({})
+                property var marks: []
+                property var workspaces: [qsTr("Read"), qsTr("Review"), qsTr("Write")]
+                property string activeBook: root.document ? String(root.document.id) : ""
+                property string hint: ""
+                property int unit: 86
+                width: expanded ? unit * 6 : unit
+                height: expanded ? unit * (contents ? Math.min(6, marks.length) + 3 : 3) : unit
+                x: leftSide ? 20 : parent.width - width - 20
+                y: Math.max(20, (parent.height - height) / 2)
+                visible: activeBook !== "" && toolbar.shown && root.currentPage >= 0
+                color: "white"
+                border.color: "black"
+                border.width: 2
+                radius: 16
+                onActiveBookChanged: {
+                    expanded = false;
+                    contents = false;
+                    hint = "";
+                    marks = [];
+                }
+                function penKey(slot) { return workspace + ":" + slot; }
+                function remember(slot) {
+                    const p = documentViewTools.activePen;
+                    if (!p || !documentViewTools.isWritingTool(p.tool)) {
+                        hint = qsTr("Select a pen first");
+                        return;
+                    }
+                    const next = Object.assign({}, pens);
+                    next[penKey(slot)] = [p.tool, p.color, p.colorCode, p.thickness];
+                    pens = next;
+                    hint = qsTr("Pen saved");
+                }
+                function choose(slot) {
+                    const p = pens[penKey(slot)];
+                    if (!p) {
+                        hint = qsTr("Hold to save the current pen");
+                        return;
+                    }
+                    sceneView.toolPicked(p[0], p[1], p[2], p[3]);
+                    hint = "";
+                }
+                function mark() {
+                    const id = root.currentPageId;
+                    if (!id || !root.document || root.document.pageForId(id) < 0) return;
+                    const others = marks.filter(entry => String(entry.id) !== String(id));
+                    marks = [{id: id, book: activeBook}].concat(others);
+                    hint = "";
+                }
+                function jump(entry) {
+                    if (!entry || entry.book !== activeBook || !root.document) return;
+                    const page = root.document.pageForId(entry.id);
+                    if (page >= 0 && page < root.pageCount) root.openPage(page);
+                    else hint = qsTr("Page not available");
+                }
+                Button {
+                    visible: !bpStudy.expanded
+                    width: bpStudy.unit
+                    height: width
+                    text: "B"
+                    font.pixelSize: 36
+                    onClicked: bpStudy.expanded = true
+                }
+                Column {
+                    visible: bpStudy.expanded
+                    Row {
+                        Button {
+                            width: 2 * bpStudy.unit
+                            height: bpStudy.unit
+                            text: bpStudy.workspaces[bpStudy.workspace]
+                            onClicked: {
+                                bpStudy.workspace = (bpStudy.workspace + 1) % 3;
+                                bpStudy.contents = false;
+                                bpStudy.hint = "";
+                            }
+                        }
+                        Button {
+                            width: bpStudy.unit * 2
+                            height: bpStudy.unit
+                            text: bpStudy.contents ? qsTr("Pens") : qsTr("Pages")
+                            onClicked: { bpStudy.contents = !bpStudy.contents; bpStudy.hint = ""; }
+                        }
+                        Button {
+                            width: bpStudy.unit
+                            height: width
+                            text: bpStudy.leftSide ? "→" : "←"
+                            onClicked: bpStudy.leftSide = !bpStudy.leftSide
+                        }
+                        Button {
+                            width: bpStudy.unit
+                            height: width
+                            text: "×"
+                            onClicked: bpStudy.expanded = false
+                        }
+                    }
+                    Row {
+                        visible: !bpStudy.contents
+                        Repeater {
+                            model: 3
+                            Button {
+                                required property int index
+                                width: bpStudy.unit * 2
+                                height: bpStudy.unit
+                                text: bpStudy.pens[bpStudy.penKey(index)] ? qsTr("Pen %1").arg(index + 1) : "+"
+                                onPressAndHold: bpStudy.remember(index)
+                                onClicked: bpStudy.choose(index)
+                            }
+                        }
+                    }
+                    Button {
+                        visible: bpStudy.contents
+                        width: bpStudy.width
+                        height: bpStudy.unit
+                        text: qsTr("Mark page %1").arg(root.currentPage + 1)
+                        onClicked: bpStudy.mark()
+                    }
+                    ListView {
+                        visible: bpStudy.contents
+                        width: bpStudy.width
+                        height: Math.min(6, bpStudy.marks.length) * bpStudy.unit
+                        clip: true
+                        model: bpStudy.marks
+                        delegate: Button {
+                            required property var modelData
+                            width: bpStudy.width
+                            height: bpStudy.unit
+                            text: root.document ? qsTr("Page %1").arg(root.document.pageForId(modelData.id) + 1) : ""
+                            onClicked: bpStudy.jump(modelData)
+                        }
+                    }
+                    Text {
+                        height: bpStudy.unit
+                        width: bpStudy.width
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: bpStudy.hint || qsTr("This session only")
+                        font.pixelSize: 24
+                    }
+                }
+            }
+        }
+    END TRAVERSE
+END AFFECT

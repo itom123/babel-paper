@@ -4,6 +4,16 @@
 
 Use one row per outcome. [x] means evidence exists for precisely the named step. [ ] means work or verification remains. A recipe, successful import, upstream badge or passing CI is not a hardware result. Update the evidence and the remaining step in the same change. Put private evidence in the operator log, never in issues.
 
+## 3.30.0.121 · 29 December 2026
+
+See the [compatibility report](docs/RELEASE-330.md) and [checksum ledger](docs/IDENTITY.md). Do not confuse offline application with tablet certification.
+
+- [x] Confirm the full-size model, firmware and both stock binary hashes. Reproduce the staging payload and compare its digest over USB.
+- [x] Rehearse the launcher and 15 interface patches. Nine applied without edits, five with local ports. Test the separate Study panel and the conservative group on the host.
+- [x] Verify existing recovery objects, restore sampled native pages, measure repeat work and check a synthetic OPDS download through a temporary private USB tunnel.
+- [x] Separate EPUB layout, prioritise PDF and notebook ink, and connect exact-match checks to the [Library Notes change](https://github.com/itom123/swarmholler-AA/pull/105).
+- [ ] Port the old toolbar and BetterToC to the new component model. Complete the device gates below before any activation. Do not deploy during the manufacturer's restore.
+
 ## Completed host work
 
 See the [verification record](docs/VERIFICATION.md). The open gates below require a separate decision or more evidence, not another automatic installation.
@@ -13,7 +23,7 @@ See the [verification record](docs/VERIFICATION.md). The open gates below requir
 - [x] Run the combined host suite with Library dependencies, rmscene and Windows Ink: 339 passed, two conditional checks skipped (no external page fixtures and the missing-parser fallback).
 - [x] Test a read-only OPDS bridge and owner-scoped acquisition against synthetic Library data. [OPDS](docs/LIBRARY.md)
 - [x] Build the local index, separate candidate search, owner-only book-link adapter and selective Markdown export. Check repeat intake without duplicate reads. [Notes](docs/NOTES.md)
-- [x] Register independent scheduled Windows tasks for snapshot intake and private handwriting candidates. No live Library endpoint or publication control has been enabled.
+- [x] Register independent scheduled Windows tasks for snapshot intake and private handwriting candidates. Sharing stays off until the owner acts on an individual page.
 
 ## Dispatch
 

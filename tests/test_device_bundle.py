@@ -15,6 +15,8 @@ from test_device_support import LOADER, READER, READER_FILES, Workshop, tar_byte
 
 from device import bundle, tablet
 from device.catalog import Item
+from device.facts import SYSTEM_FILES
+from device.versions import Relation
 
 SHELL = shutil.which("sh")
 
@@ -120,7 +122,7 @@ class Build(Workshop):
 
     def test_commands_for_the_computer_have_no_path_that_git_bash_changes(self) -> None:
         for text in (tablet.SEND, tablet.SAVE):
-            words = tablet.commands(text, "a" * 64, ["babel-paper", "xovi"]).split()
+            words = tablet.commands(text, "a" * 64, ["babel-paper", "xovi"], {}).split()
             self.assertFalse([word for word in words if word.startswith("/") or ":/" in word])
 
     def test_runbook_does_not_promise_a_fresh_hash_table(self) -> None:
@@ -256,6 +258,41 @@ class Build(Workshop):
             bundle.inspect(self.output)
 
 
+class Staging(Workshop):
+    def setUp(self) -> None:
+        super().setUp()
+        self.change_package("reader", depends=tuple(map(Relation.parse, ("loader", "remarkable-os<3.30"))))
+        build = self.profile.builds["3.30.0.121"]
+        plan = self.plan(firmware="3.30.0.121", system=build.system)
+        self.system, self.reason = build.system, build.staging
+        self.manifest = bundle.build(plan, self.artifacts, self.output)
+        self.text = (self.output / "RUNBOOK.txt").read_text(encoding="utf-8")
+
+    def test_isolated_feature_is_only_a_reason(self) -> None:
+        states = {item["name"]: item["state"] for item in self.manifest["features"]}
+        self.assertEqual(states, {"loader": "selected", "reader": "isolated", "palette": "selected"})
+        self.assertNotIn("reader", {item["feature"] for item in self.manifest["checks"]})
+        self.assertNotIn("reader", {item["package"] for item in self.manifest["files"]})
+        self.assertNotIn(READER, json.dumps(self.manifest["sources"]))
+        self.assertIn("NOT IN THIS BUNDLE\n\n- Title of reader: reader needs remarkable-os<3.30.\n", self.text)
+        self.assertNotIn("Made-up note.", self.text)
+
+    def test_bundle_says_that_it_is_for_staging(self) -> None:
+        self.assertEqual(self.manifest["status"]["staging"], self.reason)
+        self.assertIn("STATUS: UNTESTED RECIPE, STAGING ONLY\n", self.text)
+        self.assertIn(self.reason, self.text)
+        self.assertNotIn("@", self.text)
+
+    def test_bundle_has_the_hashes_of_the_system_files(self) -> None:
+        self.assertEqual(self.manifest["tablet"]["system"], self.system)
+        with tarfile.open(self.output / "payload.tar") as archive:
+            start = archive.extractfile("babel-paper/start").read().decode()
+        steps = self.text.split("2. CHECK AND UNPACK")[1].split("tar -xf")[0]
+        for file, sha256 in self.system.items():
+            self.assertIn(f"{sha256}  {file}", start)
+            self.assertIn(f"{sha256}  {file}", steps)
+
+
 @unittest.skipUnless(SHELL, "this computer has no sh")
 class RunbookCommands(Workshop):
     def setUp(self) -> None:
@@ -267,10 +304,12 @@ class RunbookCommands(Workshop):
         self.copy = self.home / f"babel-paper-copy-{self.digest[:12]}" / "payload.tar"
         self.copy.parent.mkdir(parents=True)
         (self.folder / "tablet" / "tmp").mkdir()
+        self.system: dict[str, str] = {}
         shutil.copyfile(self.output / "payload.tar", self.copy)
 
     def run_commands(self, text: str) -> subprocess.CompletedProcess[str]:
-        filled = tablet.commands(text, self.digest, ["babel-paper", "xovi"], (self.folder / "tablet").as_posix())
+        root = (self.folder / "tablet").as_posix()
+        filled = tablet.commands(text, self.digest, ["babel-paper", "xovi"], self.system, root)
         return subprocess.run([SHELL, "-c", filled], capture_output=True, text=True, timeout=60)
 
     def files(self) -> dict[str, bytes]:
@@ -303,6 +342,24 @@ class RunbookCommands(Workshop):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("The payload is complete.", result.stdout)
         self.assertEqual(self.files(), before)
+
+    def test_unpack_stops_on_different_system_files(self) -> None:
+        for file in SYSTEM_FILES:
+            path = self.folder / "tablet" / file[1:]
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"made-up")
+            self.system[file] = hashlib.sha256(file.encode()).hexdigest()
+        before = self.files()
+        for file in SYSTEM_FILES:
+            with self.subTest(file):
+                result = self.run_commands(tablet.UNPACK)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("The payload is complete.", result.stdout)
+                self.assertEqual(self.files(), before)
+                (self.folder / "tablet" / file[1:]).write_text(file, encoding="utf-8")
+        result = self.run_commands(tablet.UNPACK)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-1], "The payload is complete.")
 
     def test_unpack_checks_each_file(self) -> None:
         sums = f"{'0' * 64}  xovi/one.so\n".encode()

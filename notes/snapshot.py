@@ -25,9 +25,10 @@ class Part(NamedTuple):
         if self.size > MOST_BYTES:
             raise Unreadable("the file is too large")
         with self.path.open("rb") as stream:
-            data = stream.read(MOST_BYTES + 1)
-        if len(data) > MOST_BYTES:
-            raise Unreadable("the file is too large")
+            data = stream.read(self.size + 1)
+            checked = os.fstat(stream.fileno())
+        if len(data) != self.size or checked.st_size != self.size or (self.changed_ns and checked.st_mtime_ns != self.changed_ns):
+            raise Unreadable("the file changed during the read")
         return data
 
 

@@ -13,7 +13,8 @@ No one has tried a bundle on a tablet.
   mode [does a factory reset and disables most parts of secure boot](https://developer.remarkable.com/documentation/developer-mode).
   This tool does not make that change. Decide about it separately.
 - The model must be `reMarkable Ferrari`. The Move and the Paper Pure are refused.
-- The firmware must be 3.29.0.153 or 3.29.1.0. All other versions are refused.
+- The firmware must be 3.29.0.153, 3.29.1.0 or 3.30.0.121. All other versions are
+  refused. [3.30.0.121 is for staging only](#firmware-3300121).
 - XOVI, Vellum and an earlier bundle must not be on the tablet. The plan is blocked
   if one of them is there.
 - Keep a copy of your documents outside the tablet.
@@ -32,6 +33,9 @@ the files that these commands make.
    python -m device facts-script
    python -m device facts-script | ssh TABLET sh > device/facts.txt
    ```
+
+   The facts have the SHA-256 of the interface program and of the Qt library.
+   Facts without these two values are sufficient only for 3.29.
 
 2. Make the plan. A blocked plan gives the reasons and the exit code 1.
 
@@ -102,12 +106,61 @@ Use the same feature options in steps 2, 3 and 4.
   presets have no eraser and no selection tool, because upstream does not publish
   one value that they need. Add them on the tablet.
 
+## Firmware 3.30.0.121
+
+**Staging only.** The bundle has the XOVI base and no other feature. Use it to test
+XOVI with made-up documents. No record can approve it.
+
+- **One exact build.** The SHA-256 values of `/usr/bin/xochitl` and
+  `/usr/lib/libQt6Core.so.6` (Qt 6.10.3) must be the values in `profile.json`. They
+  come from a tablet with this firmware, because the public firmware list does not
+  have it. The plan compares them with the facts. The unpack commands and the start
+  script compare them again on the tablet.
+- **Features that are left out.** The limits of the upstream packages stay in force.
+  A feature of a set that does not permit this firmware is left out, and the plan and
+  the runbook give the reason. If you name that feature with `--feature`, the plan is
+  blocked.
+
+| Package | Upstream limit | On 3.30.0.121 |
+| --- | --- | --- |
+| `xovi` | none | in the bundle |
+| `xovi-extensions`, `qt-resource-rebuilder` | 3.20 or later | in the bundle |
+| `librarian` | before 3.31 | not used: all features that need it stop before 3.30 |
+| `appload` | before 3.30 | left out, and KOReader with it |
+| All other features | before 3.30 | left out |
+
+What we know about the base, on 28 December 2026:
+
+- Upstream sets no upper limit for it. That is not a statement that it operates on
+  this firmware.
+- The two programs of the base need four names from the Qt library and replace one
+  function. The official Qt 6.10.3 build for aarch64 has all five in its public
+  interface. This was a comparison of names on the computer, not a test on a tablet.
+
+Do not make the limits of the other packages wider. Their interface files find each
+part of the interface by a hash, and a hash can change with the firmware. A Vellum
+maintainer reports that [two files for 3.29 do not parse on the pre-release
+3.30.0.117](https://github.com/vellum-dev/vellum/pull/437). No upstream repository has
+a set of interface files for 3.30 at this time.
+
+A rehearsal on the computer can show that a file for 3.29 applies to the interface of
+3.30. That makes the file a candidate. It does not show that the feature operates, and
+it does not change the limit or the staging state.
+
+When upstream permits 3.30, move the catalogue to the new commit and do the audit. The
+features then come into the bundle.
+
+To end staging, a person removes `staging` from the build in `profile.json`. Do this
+only after the checks of the base pass on a tablet and upstream permits all features of
+the set. Without `staging`, a feature that does not permit the firmware blocks the plan.
+
 ## What stays the same
 
 - The tablet always starts with the stock interface. XOVI is on only after a
   person runs `/home/root/babel-paper/start`. That script stops if the model or the
-  firmware is different, or if there is no hash table. It cannot tell if a hash
-  table is old or damaged. A restart turns XOVI off.
+  firmware is different, or if there is no hash table. For 3.30.0.121 it also compares
+  the interface program and the Qt library. It cannot tell if a hash table is old or
+  damaged. A restart turns XOVI off.
 - The payload has files only in `/home/root/xovi`, `/home/root/shims` and
   `/home/root/babel-paper`. The build stops for all other paths.
 - The payload does not change the Connect settings, `/etc`, services or the boot
@@ -152,13 +205,14 @@ python -m device status --bundle device/build/core
 ```
 
 The exit code is 0 only for an approved bundle. An approval is for one payload,
-one model and one firmware. A new build with different content needs a new test.
+one model and one firmware. A new build with different content needs a new test. A
+staging bundle stays `passed on the tablet, staging only` after all checks pass.
 
 ## Upstream
 
 The catalogue comes from [vellum-dev/vellum](https://github.com/vellum-dev/vellum)
-at `e84555b26a4721d2e3b3d9e3ffc44c31cdbc463a`. To compare it with a copy of that
-commit:
+at `e84555b26a4721d2e3b3d9e3ffc44c31cdbc463a`. That was the newest commit on
+28 December 2026. To compare the catalogue with a copy of that commit:
 
 ```sh
 python -m device audit --vellum PATH
@@ -170,6 +224,7 @@ only for the Oxide launcher.
 
 The firmware list comes from the public list of
 [codexctl](https://github.com/Jayy001/codexctl/blob/223a3236c7a0d7cdaf6c30400a39c9eb77f61e8b/data/version-ids.json).
+It has no entry for 3.30.
 
 The repository has only names, addresses and hashes. Do not publish a bundle or the
 source files: they are the work of other people, with their own licences.
@@ -186,8 +241,8 @@ The tests use made-up files. They do not need a network or a tablet.
 
 - No bundle was on a tablet. The interface files, the hash table, the palette
   position, KOReader and Connect are not tested there.
-- The plan trusts the version number that the tablet gives. It does not compare
-  the interface program with a hash.
+- For 3.29 the plan trusts the version number that the tablet gives. The catalogue has
+  no hash of the interface program for these builds.
 - The start script knows only that a hash table is there. A person makes it again
   for each new bundle.
 - The upstream conflict list is for packages. Two features can still change the

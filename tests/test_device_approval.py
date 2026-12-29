@@ -34,6 +34,15 @@ class Approval(unittest.TestCase):
     def test_complete_record_is_an_approval(self) -> None:
         self.assertEqual(approval.evaluate(MANIFEST, self.record), approval.Verdict(approval.APPROVED, ()))
 
+    def test_complete_record_for_staging_is_not_an_approval(self) -> None:
+        manifest = {**MANIFEST, "status": {"staging": "Made-up reason."}}
+        verdict = approval.evaluate(manifest, self.record)
+        self.assertEqual(verdict, approval.Verdict(approval.STAGED, ("Made-up reason.",)))
+        self.record["checks"][0]["result"] = "not done"
+        self.assertEqual(approval.evaluate(manifest, self.record).status, approval.UNTESTED)
+        self.record["checks"][0]["result"] = "fail"
+        self.assertEqual(approval.evaluate(manifest, self.record).status, approval.FAILED)
+
     def test_one_failure_is_a_failure(self) -> None:
         self.record["checks"][1]["result"] = "fail"
         self.record["checks"][0]["result"] = "not done"

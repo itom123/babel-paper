@@ -21,6 +21,14 @@
       "3.29.1.0": {
         "image": "remarkable-production-image-3.29.1.0-ferrari-public.swu",
         "sha256": "b94772f860ba8273a35b0dea24d1b74c28b6e8af718f7767c7417687721e2401"
+      },
+      "3.30.0.121": {
+        "qt": "6.10.3",
+        "system": {
+          "/usr/bin/xochitl": "f5f3f7341754fa34c448aeb8159ad5c70294c0ad0799fbed28303a78a2e66f16",
+          "/usr/lib/libQt6Core.so.6": "f0af94da48830e41126bcd54133482e3d7fe99dc0c1447a9ccc5369f26b4ca80"
+        },
+        "staging": "Upstream sets no upper limit for the XOVI base, but it does not name this firmware."
       }
     }
   },
