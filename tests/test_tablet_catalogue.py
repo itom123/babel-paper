@@ -56,6 +56,13 @@ class Exported(unittest.TestCase):
         self.assertIn("Library.entryForId", body)
         self.assertIn("IMPORT xofm.libs.library 1.0", head)
 
+    def test_the_books_go_into_the_list_of_the_tablet_and_cover_nothing(self):
+        text = (Path(__file__).resolve().parents[1] / "reader/library-search.qmd").read_text(encoding="utf-8")
+        self.assertIn("searchListView.footer = babelRows", text)
+        self.assertIn("delegate: ContentListItem", text)
+        for over in ("z: 2", "bottomMargin", "ListView {", "Rectangle {"):
+            self.assertNotIn(over, text)
+
     def test_only_wide_letters_of_current_pages_are_sent(self):
         with tempfile.TemporaryDirectory() as temp:
             index = Path(temp) / "notes.sqlite3"

@@ -3,33 +3,28 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
     TRAVERSE FocusScope#search
         LOCATE AFTER ALL
         INSERT {
-            Rectangle {
+            Item {
                 id: babelLibrary
                 objectName: "babelLibrary"
-                z: 2
+                visible: false
                 property var books: []
-                property int rowHeight: 104
-                property int most: Qt.inputMethod.visible ? 3 : 8
-                property string asked: folded(searchHeader.text)
                 property var pages: []
-                property var found: matches(asked).concat(written(asked))
-                property string notice: ""
                 property var links: ({})
+                property var covers: ({})
+                property var coverQueue: []
+                property int coversAsked: 0
+                property var said: ({})
                 property string waiting: ""
                 property int looks: 0
-                property bool shown: found.length > 0 && !!searchProperties.filterObject && searchProperties.filterObject.label === search._strAll
-                visible: shown
-                color: "white"
-                height: shown ? babelTitle.height + Math.min(most, found.length) * rowHeight + 32 : 0
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    bottom: parent.bottom
-                    bottomMargin: Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
-                }
-                onAskedChanged: {
-                    if (!waiting) notice = "";
-                }
+                property int most: step
+                readonly property int step: 24
+                readonly property string asked: folded(searchHeader.text)
+                readonly property string filter: searchProperties.filterObject ? searchProperties.filterObject.label : ""
+                readonly property bool isAll: filter === search._strAll
+                readonly property string kind: filter === qsTr("PDFs") ? "pdf" : filter === search._strEbooks ? "epub" : ""
+                readonly property var found: search.tagFilterCount > 0 ? [] : (isAll || kind ? sorted(matches(asked)) : []).concat(isAll || filter === search._strHWS ? written(asked) : [])
+                readonly property var none: ({ title: "", id: "", place: "", author: "", year: "", kind: "pdf", page: 0 })
+                onFoundChanged: most = step
                 readonly property var unseen: new RegExp("[\\u0300-\\u036f\\u00ad\\u200b-\\u200d\\u2060\\ufeff]", "g")
                 readonly property var breaks: new RegExp("[\\s\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e\\u00a1-\\u00a9\\u00ab-\\u00b1\\u00b4-\\u00b8\\u00bb\\u00bf\\u2010-\\u206f\\u3000-\\u3004\\u3008-\\u3020\\u30fb\\uff00-\\uff0f\\uff1a-\\uff20]+", "g")
                 readonly property var wide: new RegExp("[\\u2e80-\\uffff]")
@@ -47,77 +42,6 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     }
                     return "";
                 }
-                function matches(text) {
-                    if (text.length < 2) return [];
-                    const each = text.split(" "), first = [], rest = [];
-                    for (let i = 0; i < books.length; ++i) {
-                        const key = books[i][4];
-                        if (each.every(word => has(key, word))) (key.indexOf(" " + text) === 0 ? first : rest).push(books[i]);
-                    }
-                    return first.concat(rest);
-                }
-                function written(text) {
-                    if (text.length < 2 || !wide.test(text)) return [];
-                    const each = text.split(" "), rows = [];
-                    for (let i = 0; i < pages.length && rows.length < 200; ++i) {
-                        const page = pages[i];
-                        if (each.every(word => page[3].indexOf(word) >= 0) && Library.entryForId(page[0])) rows.push([page[1], "", "", [page[0]], "", "", page[2]]);
-                    }
-                    return rows;
-                }
-                function open(book) {
-                    if (book[6]) {
-                        search.windowNavigator.open("legacydevice/window/main", { documentId: book[3][0], page: book[6] - 1 });
-                        return;
-                    }
-                    const id = documentOf(book);
-                    if (id) {
-                        search.entityClicked(id, Entity.Type.File);
-                        return;
-                    }
-                    if (!book[5] || waiting) return;
-                    waiting = book[5];
-                    looks = 0;
-                    notice = qsTr("Getting the book");
-                    keep("status", "");
-                    keep("wanted", book[5] + "\n" + String(book[0]).split("\n").join(" ") + "\n");
-                    babelWait.start();
-                }
-                function look(text) {
-                    const said = text.trim().split(" ");
-                    if (said[1] !== waiting || said[0] === "getting") return;
-                    babelWait.stop();
-                    waiting = "";
-                    if (said[0] === "done") {
-                        const known = Object.assign({}, links);
-                        known[said[1]] = said[2];
-                        links = known;
-                        notice = "";
-                        search.entityClicked(said[2], Entity.Type.File);
-                    } else {
-                        notice = said[2] === "connection" ? qsTr("No connection") : qsTr("The book did not arrive");
-                    }
-                }
-                Component.onCompleted: {
-                    listViewHandler.anchors.bottomMargin = Qt.binding(() => babelLibrary.shown ? babelLibrary.height + babelLibrary.anchors.bottomMargin : 0);
-                    read("links", text => {
-                        const known = {};
-                        text.split("\n").forEach(line => {
-                            const pair = line.split(" ");
-                            if (pair.length === 2) known[pair[0]] = pair[1];
-                        });
-                        links = known;
-                    });
-                    read("handwriting.json", text => {
-                        const said = JSON.parse(text);
-                        if (said.version === 1) pages = said.pages;
-                    });
-                    read("catalogue.json", text => {
-                        take(text, false);
-                        read("connection.json", said => read("catalogue.tag", tag => refresh(JSON.parse(said), tag)));
-                    });
-                }
-                readonly property string folder: "file:///home/root/babel-library/"
                 function read(name, then) {
                     const request = new XMLHttpRequest();
                     request.onreadystatechange = () => {
@@ -131,17 +55,25 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     request.open("GET", folder + name);
                     request.send();
                 }
-                function take(text, isNew) {
-                    const said = JSON.parse(text);
-                    if (said.version !== 1 || !Array.isArray(said.books) || (isNew && said.books.length === 0)) return false;
-                    books = said.books;
-                    console.log("babel library: " + books.length + " books" + (isNew ? " from the library" : ""));
-                    return true;
-                }
                 function keep(name, text) {
                     const request = new XMLHttpRequest();
                     request.open("PUT", folder + name);
                     request.send(text);
+                }
+                function look(text) {
+                    const said = text.trim().split(" ");
+                    if (said[1] !== waiting || said[0] === "getting") return;
+                    babelWait.stop();
+                    waiting = "";
+                    if (said[0] === "done") {
+                        const known = Object.assign({}, links);
+                        known[said[1]] = said[2];
+                        links = known;
+                        say(said[1], "");
+                        search.entityClicked(said[2], Entity.Type.File);
+                    } else {
+                        fail(said[1], said[2] === "connection" ? qsTr("No connection") : qsTr("The book did not arrive"));
+                    }
                 }
                 function refresh(connection, tag) {
                     if (String(connection.address).indexOf("https:") !== 0) return;
@@ -158,6 +90,128 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     if (tag && books.length > 0) request.setRequestHeader("If-None-Match", tag);
                     request.send();
                 }
+                function isShownAbove(id, text) {
+                    const entry = Library.entryForId(id);
+                    const name = " " + folded(entry ? entry.visibleName : "") + " ";
+                    return text.split(" ").every(word => name.indexOf(word) >= 0);
+                }
+                function matches(text) {
+                    if (text.length < 2) return [];
+                    const each = text.split(" "), first = [], rest = [];
+                    for (let i = 0; i < books.length; ++i) {
+                        const book = books[i], key = book[4];
+                        if (kind && (book[6] || "pdf") !== kind || !each.every(word => has(key, word))) continue;
+                        const place = documentOf(book);
+                        if (place && isShownAbove(place, text)) continue;
+                        (key.indexOf(" " + text) === 0 ? first : rest).push({ title: book[0], id: book[5], place: place, author: book[1], year: book[2], kind: book[6] || "pdf", page: 0 });
+                    }
+                    return first.concat(rest);
+                }
+                function sorted(rows) {
+                    if (searchProperties.sortType !== EntitySortedListModel.SortType.Alphabetically) return rows;
+                    const way = searchProperties.ascending ? -1 : 1;
+                    return rows.slice().sort((one, other) => way * folded(one.title).localeCompare(folded(other.title)));
+                }
+                function written(text) {
+                    if (text.length < 2 || !wide.test(text)) return [];
+                    const each = text.split(" "), rows = [];
+                    for (let i = 0; i < pages.length && rows.length < 200; ++i) {
+                        const page = pages[i];
+                        if (each.every(word => page[3].indexOf(word) >= 0) && Library.entryForId(page[0])) rows.push({ title: page[1], id: "", place: page[0], author: "", year: "", kind: "pdf", page: page[2] });
+                    }
+                    return rows;
+                }
+                function pathOf(row) {
+                    if (said[row.id]) return said[row.id];
+                    if (row.place) return search.treeExplorer.fullPath(row.place);
+                    return ["Library of Babel", row.author].filter(part => !!part).join("/");
+                }
+                function open(row) {
+                    if (row.page) {
+                        search.windowNavigator.open("legacydevice/window/main", { documentId: row.place, page: row.page - 1 });
+                        return;
+                    }
+                    if (row.place) {
+                        search.entityClicked(row.place, Entity.Type.File);
+                        return;
+                    }
+                    if (!row.id || waiting) return;
+                    waiting = row.id;
+                    looks = 0;
+                    say(row.id, qsTr("Getting the book"));
+                    keep("status", "");
+                    keep("wanted", row.id + "\n" + String(row.title).split("\n").join(" ") + "\n");
+                    babelWait.start();
+                }
+                function say(id, words) {
+                    said = Object.assign({}, said, { [id]: words });
+                }
+                function fail(id, words) {
+                    waiting = "";
+                    say(id, words);
+                }
+                function wantCover(id) {
+                    if (!id || covers[id] !== undefined || coverQueue.indexOf(id) >= 0 || !connection) return;
+                    coverQueue.push(id);
+                    nextCover();
+                }
+                property var connection: null
+                function nextCover() {
+                    if (coversAsked >= 2 || !coverQueue.length) return;
+                    const id = coverQueue.shift(), request = new XMLHttpRequest();
+                    coversAsked += 1;
+                    request.onreadystatechange = () => {
+                        if (request.readyState !== XMLHttpRequest.DONE) return;
+                        coversAsked -= 1;
+                        const picture = request.status === 200 && String(request.responseText).indexOf("data:image/") === 0 ? request.responseText.trim() : "";
+                        covers = Object.assign({}, covers, { [id]: picture });
+                        nextCover();
+                    };
+                    request.open("GET", connection.address + "/api/v2/tablet/items/" + id + "/cover");
+                    request.setRequestHeader("Authorization", "Bearer " + connection.key);
+                    request.send();
+                }
+                function take(text, isNew) {
+                    const told = JSON.parse(text);
+                    if (told.version !== 1 || !Array.isArray(told.books) || (isNew && told.books.length === 0)) return false;
+                    books = told.books;
+                    console.log("babel library: " + books.length + " books" + (isNew ? " from the library" : ""));
+                    return true;
+                }
+                readonly property string folder: "file:///home/root/babel-library/"
+                Component.onCompleted: {
+                    searchListView.footer = babelRows;
+                    for (const part of listHeader.children) {
+                        if (part.objectName === "searchMatches") part.text = Qt.binding(() => qsTr("%n matches", "", searchListView.elementCount + babelLibrary.found.length));
+                    }
+                    read("links", text => {
+                        const known = {};
+                        text.split("\n").forEach(line => {
+                            const pair = line.split(" ");
+                            if (pair.length === 2) known[pair[0]] = pair[1];
+                        });
+                        links = known;
+                    });
+                    read("handwriting.json", text => {
+                        const told = JSON.parse(text);
+                        if (told.version === 1) pages = told.pages;
+                    });
+                    read("catalogue.json", text => {
+                        take(text, false);
+                        read("connection.json", told => read("catalogue.tag", tag => {
+                            const given = JSON.parse(told);
+                            if (String(given.address).indexOf("https:") === 0) connection = given;
+                            refresh(given, tag);
+                        }));
+                    });
+                }
+                Connections {
+                    target: searchListView
+                    function onContentYChanged() {
+                        const left = searchListView.originY + searchListView.contentHeight - searchListView.contentY - searchListView.height;
+                        if (left < searchListView.height && babelLibrary.most < babelLibrary.found.length) babelLibrary.most += babelLibrary.step;
+                    }
+                }
                 Timer {
                     id: babelWait
                     interval: 1500
@@ -166,81 +220,36 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                         babelLibrary.looks += 1;
                         if (babelLibrary.looks > 600) {
                             stop();
-                            babelLibrary.waiting = "";
-                            babelLibrary.notice = qsTr("The book did not arrive");
+                            babelLibrary.fail(babelLibrary.waiting, qsTr("The book did not arrive"));
                             return;
                         }
                         babelLibrary.read("status", babelLibrary.look);
                     }
                 }
-                Rectangle {
-                    width: parent.width
-                    height: 2
-                    color: "black"
-                }
-                Item {
-                    id: babelTitle
-                    height: 96
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        leftMargin: Values.navigatorMargin
-                        rightMargin: Values.navigatorMargin
-                    }
-                    ArkControls.Title {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        type: ArkControls.Title.Large
-                        text: qsTr("Library of Babel")
-                    }
-                    ArkControls.Label {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        type: ArkControls.Label.LargeSubtle
-                        text: babelLibrary.notice || String(babelLibrary.found.length)
-                    }
-                }
-                ListView {
+                Component {
                     id: babelRows
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        top: babelTitle.bottom
-                        bottom: parent.bottom
-                        bottomMargin: 32
-                        leftMargin: Values.navigatorMargin
-                        rightMargin: Values.navigatorMargin
-                    }
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: babelLibrary.found
-                    delegate: Item {
-                        id: babelRow
-                        required property var modelData
-                        readonly property bool isHere: babelLibrary.documentOf(modelData) !== ""
-                        width: babelRows.width
-                        height: babelLibrary.rowHeight
-                        Column {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            ArkControls.Label {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                type: ArkControls.Label.LargeStrong
-                                opacity: babelRow.isHere ? 1 : 0.55
-                                text: babelRow.modelData[0]
+                    Column {
+                        width: searchListView.width - Values.navigatorContentListItemMargin
+                        Repeater {
+                            model: Math.min(babelLibrary.most, babelLibrary.found.length)
+                            delegate: ContentListItem {
+                                required property int index
+                                readonly property var row: babelLibrary.found[index] || babelLibrary.none
+                                onRowChanged: babelLibrary.wantCover(row.id)
+                                Component.onCompleted: babelLibrary.wantCover(row.id)
+                                type: Entity.Type.File
+                                filetype: row.kind === "epub" ? Entity.FileType.Epub : Entity.FileType.Pdf
+                                title: row.title
+                                path: babelLibrary.pathOf(row)
+                                publicationDate: row.kind === "epub" ? row.year : ""
+                                size: ""
+                                showMetadata: row.kind !== "epub"
+                                subtext: row.page ? qsTr("Page") + " " + row.page : row.year
+                                wordHits: row.page ? 1 : 0
+                                thumbnail: babelLibrary.covers[row.id] || ""
+                                archivedWarningVisible: !row.place
+                                onClicked: babelLibrary.open(row)
                             }
-                            ArkControls.Label {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                type: ArkControls.Label.LargeSubtle
-                                text: babelRow.modelData[6] ? qsTr("Possible handwriting") + " \u00b7 " + qsTr("Page") + " " + babelRow.modelData[6] : [babelRow.modelData[1], babelRow.modelData[2]].filter(part => !!part).join(" \u00b7 ")
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: babelLibrary.open(babelRow.modelData)
                         }
                     }
                 }
