@@ -42,6 +42,7 @@ is_still_so() { listing "$document" | cmp -s - "$work/listed"; }
 listing > "$work/now"
 not_in "$sent" "$work/now" > "$work/new"
 late=$(($(date +%s) - still))
+later=0
 
 send_document() {
   local name size changed
@@ -56,26 +57,26 @@ send_document() {
 
 for document in $(cut -c1-36 "$work/new" | sort -u); do
   of_document "$document" "$work/new" > "$work/changed"
-  [ "$(newest < "$work/changed")" -le "$late" ] || continue
+  [ "$(newest < "$work/changed")" -le "$late" ] || { later=75; continue; }
   { grep -v '\.metadata ' "$work/changed"; grep "^$document\.metadata " "$work/now"; } > "$work/rows"
   of_document "$document" "$work/now" > "$work/listed"
   send_document
-  case $? in 1) exit 1 ;; 2) continue ;; esac
+  case $? in 1) exit 1 ;; 2) later=75; continue ;; esac
   { awk -v id="$document" 'substr($0, 1, 36) != id' "$sent"; cat "$work/listed"; } | sort > "$work/sent" && mv "$work/sent" "$sent"
 done
 
 find . -maxdepth 1 \( -name '*.pdf' -o -name '*.epub' \) -exec stat -c '%n %s %Y' {} + | sort > "$work/books"
 if ! cmp -s "$work/books" "$place/books.seen"; then
   /bin/bash "$place/originals.sh" | sort > "$work/originals"
-  [ -s "$work/originals" ] || exit 0
+  [ -s "$work/originals" ] || exit "$later"
   if ! cmp -s "$work/originals" "$place/originals.sent"; then
     post originals "$work/originals" > "$work/asked" || exit 1
     grep -E "^$id\.(pdf|epub)\$" "$work/asked" > "$place/originals.asked"
     mv "$work/originals" "$place/originals.sent"
   fi
-  [ "$(newest < "$work/books")" -gt "$late" ] || mv "$work/books" "$place/books.seen"
+  if [ "$(newest < "$work/books")" -gt "$late" ]; then later=75; else mv "$work/books" "$place/books.seen"; fi
 fi
-[ -s "$place/originals.asked" ] || exit 0
+[ -s "$place/originals.asked" ] || exit "$later"
 while read -r name; do
   read -r _ _ size _ sum < <(grep "^${name%.*} ${name##*.} " "$place/originals.sent")
   [ -n "${sum:-}" ] && [ "$(stat -c %s "$name" 2>/dev/null)" = "$size" ] || continue
@@ -87,3 +88,4 @@ while read -r name; do
   done
 done < "$place/originals.asked"
 rm -f "$place/originals.asked"
+exit "$later"

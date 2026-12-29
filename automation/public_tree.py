@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ALLOWED = {'.md', '.py', '.yml', '.yaml', '.toml', '.json', '.css', '.html', '.lua', '.qmd', '.ps1', '.sh', '.txt', '.service', '.timer'}
+ALLOWED = {'.md', '.py', '.yml', '.yaml', '.toml', '.json', '.css', '.html', '.lua', '.qmd', '.ps1', '.sh', '.txt', '.service', '.timer', '.path'}
 SECRET = re.compile(rb'(?i)-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY|github_pat_[A-Za-z0-9_]{25,}|gh[oprstu]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{26,}|\bbt_[A-Za-z0-9_-]{43}|[A-Z]:[\\/](?:Users|Documents[ ])')
 
 

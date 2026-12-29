@@ -6,7 +6,7 @@ New books and notes can come over three ways. They all end in the same place, so
 | --- | --- | --- |
 | Windows app | When the owner opens the app | The app fills its own folder. We only read it |
 | USB | Every 15 minutes while the cable is in | `bridge.collect` and `bridge.originals` read the tablet |
-| Wi-Fi | Every 5 minutes while the tablet is awake | `send-changes.sh` sends changes to the library over `https` |
+| Wi-Fi | One minute after the last change, if there is a network | `send-changes.sh` sends changes to the library over `https` |
 
 ## Rules
 
@@ -31,6 +31,7 @@ A sending key could be stolen. Thus a document that changed over Wi-Fi is marked
 | `notes/layers.py` | Drawable pages of annotated PDFs for the reader of the library |
 | `reader/originals.sh` | On the tablet: the SHA-256 of each original, made one time |
 | `reader/send-changes.sh` | On the tablet: sends changed notes, then new originals that the library asks for |
+| `reader/send-when-still.sh` | On the tablet: waits until nobody writes, then sends one time |
 | `reader/send-start.sh` | On the tablet: starts the sender until the next restart |
 
 ## The sender on the tablet
@@ -39,5 +40,6 @@ It needs `/home/root/babel-library/connection.json` with `address` and `send`, a
 
 - The `wget` of the tablet ends a file at the first zero byte. Thus each body goes as Base64 text, and the SHA-256 is that of the real file.
 - It only reads the documents. It sends a document when nobody changed it for one minute.
+- **It does not look by the clock.** `babel-send.path` asks the system to wake it when a document is saved or a network comes. Between these moments it uses no power. A timer looks after a start and each six hours, for changes that could not go. Measured on 29 December 2026: one look with nothing new took 0.8 seconds of one processor core and used no network.
 - The description of a document goes last, so an unfinished document is never used.
-- **It starts by itself** if the owner wants this. `send-install.sh install` adds two files and one link to `/usr/lib/systemd/system`, changes no file that is there, and closes the system partition again. The first send is three minutes after a start of the tablet. `send-install.sh remove` takes all of it away. An update of the tablet also removes it. Without it, the computer starts the sender when the cable is in.
+- **It starts by itself** if the owner wants this. `send-install.sh install` adds three files and two links to `/usr/lib/systemd/system`, changes no file that is there, and closes the system partition again. The first send is three minutes after a start of the tablet. `send-install.sh remove` takes all of it away. An update of the tablet also removes it. Without it, the computer starts the sender when the cable is in.

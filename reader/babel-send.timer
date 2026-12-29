@@ -1,9 +1,9 @@
 [Unit]
-Description=Send new notes and books to the library every five minutes
+Description=Look for notes and books that were not sent, after a start and four times a day
 
 [Timer]
 OnBootSec=180
-OnUnitInactiveSec=300
+OnUnitInactiveSec=21600
 
 [Install]
 WantedBy=timers.target
