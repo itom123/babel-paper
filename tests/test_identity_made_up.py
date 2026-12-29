@@ -48,7 +48,7 @@ CREATE TABLE page_cuts (
   sha256 TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'queued', made TEXT, available_at TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE TABLE remarkable_documents (
-  id TEXT PRIMARY KEY, status TEXT NOT NULL, item_id TEXT, available_at TEXT NOT NULL, created_at TEXT NOT NULL
+  id TEXT PRIMARY KEY, status TEXT NOT NULL, reason TEXT, item_id TEXT, available_at TEXT NOT NULL, created_at TEXT NOT NULL
 );
 """
 SCHEMA = Path(CHECKOUT, "babel", "schema.sql").read_text(encoding="utf-8") if CHECKOUT else EXCERPT
