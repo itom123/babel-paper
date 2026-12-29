@@ -33,7 +33,7 @@ class Kept(AllRoutes):
 
     def test_a_file_that_the_library_left_out_goes_to_the_room_one_time(self):
         self.left('a letter', 'A "letter": 1/2.pdf')
-        self.left('a letter', 'The same again')
+        self.left('a letter', 'A "letter": 1/2')
         self.assertEqual((self.go(), self.inside()), (1, sorted(['A letter 1 2.pdf', REASONS])))
         self.assertIn('it can be a private paper', (self.room / NEW / REASONS).read_text(encoding='utf-8'))
         self.assertEqual(digest((self.room / NEW / 'A letter 1 2.pdf').read_bytes()), digest(pdf('a letter')))
