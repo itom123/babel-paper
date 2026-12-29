@@ -23,6 +23,10 @@ The default suite does not need an account, a connected tablet or a real library
 - [Notes](docs/NOTES.md): local snapshot intake, search, corrections and selective Markdown export. [Ink](docs/INK.md) describes the authorisation boundary.
 - [Verification](docs/VERIFICATION.md): evidence and unresolved checks. Unverified ink matches are separate from transcriptions.
 
+## 简体中文使用说明
+
+- [使用说明：简体中文](docs/使用说明-简体中文.md)：当前功能、是否需要重启、CJK 阅读设置、PDF/Notebook/EPUB 分离规则和明天的安全检查步骤。
+
 ## Maintenance
 
 The [source registry](sources.json) separates upstream tracking from deployment. An update to a mirror changes neither the main branch nor a tablet. [Automation](docs/AUTOMATION.md) explains how to reproduce each check, what requires a person and how to recover a stalled case.
