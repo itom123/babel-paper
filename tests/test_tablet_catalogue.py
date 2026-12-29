@@ -49,6 +49,12 @@ class Exported(unittest.TestCase):
             connection.close()
             self.assertEqual(originals(ledger), {ONE: ["now"]})
 
+    def test_the_search_section_brings_the_object_that_the_page_does_not_have(self):
+        text = (Path(__file__).resolve().parents[1] / "reader/library-search.qmd").read_text(encoding="utf-8")
+        head, body = text.split("INSERT {", 1)
+        self.assertIn("Library.entryForId", body)
+        self.assertIn("IMPORT xofm.libs.library 1.0", head)
+
     def test_only_wide_letters_of_current_pages_are_sent(self):
         with tempfile.TemporaryDirectory() as temp:
             index = Path(temp) / "notes.sqlite3"

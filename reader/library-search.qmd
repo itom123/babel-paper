@@ -1,4 +1,5 @@
 AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
+    IMPORT xofm.libs.library 1.0
     TRAVERSE FocusScope#search
         LOCATE AFTER ALL
         INSERT {
