@@ -23,7 +23,7 @@ openssl base64 -d -A -in "$file" -out "$FAKE/body"; file="$FAKE/body"
 case "$path" in
   notes/*) mkdir -p "$FAKE/$(dirname "$path")"; cp "$file" "$FAKE/$path"; echo ok;;
   originals) cp "$file" "$FAKE/originals"; cat "$FAKE/wants" 2>/dev/null; exit 0;;
-  books/*) IFS=/ read -r _ name _ size at <<< "$path"; mkdir -p "$FAKE/books"; book="$FAKE/books/$name"; touch "$book"
+  books/*|renderings/*) IFS=/ read -r way name _ size at <<< "$path"; mkdir -p "$FAKE/$way"; book="$FAKE/$way/$name"; touch "$book"
     [ "$at" = ask ] || { [ "$(stat -c %s "$book")" = "$at" ] && cat "$file" >> "$book" || exit 1; }
     there=$(stat -c %s "$book"); [ "$there" = "$size" ] && echo have || echo "$there";;
 esac
@@ -209,6 +209,30 @@ class Sent(unittest.TestCase):
         self.run_script()
         self.assertEqual([line.rsplit('/', 1)[1] for line in self.asked], ['ask', str(MEBIBYTE), str(2 * MEBIBYTE)])
         self.assertEqual((self.fake / 'books' / f'{name}.pdf').read_bytes(), book)
+
+    def test_the_pages_of_an_epub_with_new_ink_go_apart_from_the_books(self):
+        novel = self.document('epub', b'PK\x03\x04 words PK\x05\x06' + b'\0' * 18)
+        quiet = self.document('epub', b'PK\x03\x04 other PK\x05\x06' + b'\0' * 18, pages=())
+        pages = {name: self.documents / f'{name}.pdf' for name in (novel, quiet)}
+        for path in pages.values():
+            path.write_bytes(b'%PDF' + b'\0y' * MEBIBYTE + b'%%EOF')
+        self.stamp(pages.values(), 600)
+        (self.fake / 'fail').write_text('renderings.*/ask')
+        self.assertEqual(self.run_script().returncode, 1)
+        (self.fake / 'fail').unlink()
+        self.run_script()
+        self.assertEqual((self.fake / 'renderings' / f'{novel}.pdf').read_bytes(), pages[novel].read_bytes())
+        self.assertEqual([path.name for path in (self.fake / 'renderings').iterdir()], [f'{novel}.pdf'])
+        self.assertFalse((self.fake / 'books').exists())
+        self.assertNotIn('.pdf', ''.join(line for line in (self.fake / 'originals').read_text().splitlines()))
+        page = self.documents / novel / '1.rm'
+        page.write_bytes(b'more ink')
+        self.stamp([page], 300)
+        self.run_script()
+        self.assertEqual([line for line in self.asked if line.startswith('renderings')], [])
+        self.stamp([page, pages[novel]], 200)
+        self.run_script()
+        self.assertEqual(sum(line.startswith('renderings') for line in self.asked) > 0, True)
 
     def test_a_known_sum_is_not_made_again(self):
         self.document(data=b'%PDF one %%EOF')
