@@ -310,22 +310,33 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 Image {
                                     id: babelCloud
                                     source: babelLibrary.folder + "cloud.svg"
-                                    sourceSize: Qt.size(44, 44)
+                                    sourceSize: Qt.size(55, 40)
                                     visible: !row.place && status === Image.Ready
                                     Component.onCompleted: parent = babelLibrary.partOf(parent, part => part.iconHeight !== undefined) || parent
                                 }
                                 Image {
                                     id: babelKind
                                     source: babelLibrary.folder + (row.page ? "ink" : row.kind) + ".svg"
-                                    sourceSize: Qt.size(64, 64)
+                                    sourceSize: Qt.size(97, 130)
                                     visible: !thumbnail && status === Image.Ready
                                     Component.onCompleted: {
+                                        const fold = babelLibrary.partOf(parent, part => part.objectName === "thumbnailCover");
                                         const usual = babelLibrary.partOf(parent, part => part.objectName === "thumbnailIcon");
-                                        if (!usual) return;
+                                        if (!fold || !usual) return;
                                         parent = usual.parent;
-                                        anchors.centerIn = usual.parent;
+                                        anchors.fill = usual.parent;
+                                        babelEdge.parent = usual.parent;
+                                        babelEdge.anchors.fill = usual.parent;
+                                        fold.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);
                                         usual.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);
                                     }
+                                }
+                                Rectangle {
+                                    id: babelEdge
+                                    visible: !!thumbnail
+                                    color: "transparent"
+                                    border.width: Values.hairlineSize
+                                    border.color: Values.colorBlack
                                 }
                             }
                         }
