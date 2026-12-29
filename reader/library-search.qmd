@@ -81,20 +81,26 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                         fail(said[1], said[2] === "connection" ? qsTr("No connection") : qsTr("The book did not arrive"));
                     }
                 }
-                function refresh(connection, tag) {
+                function refresh(connection, name, tag, isEmpty, use) {
                     if (String(connection.address).indexOf("https:") !== 0) return;
                     const request = new XMLHttpRequest();
                     request.onreadystatechange = () => {
                         if (request.readyState !== XMLHttpRequest.DONE) return;
-                        console.log("babel library: answer " + request.status);
-                        if (request.status !== 200 || !take(request.responseText, true)) return;
-                        keep("catalogue.json", request.responseText);
-                        keep("catalogue.tag", request.getResponseHeader("ETag") || "");
+                        console.log("babel library: " + name + " " + request.status);
+                        if (request.status !== 200 || !use(request.responseText, true)) return;
+                        keep(name + ".json", request.responseText);
+                        keep(name + ".tag", request.getResponseHeader("ETag") || "");
                     };
-                    request.open("GET", connection.address + "/api/v2/tablet/catalogue");
+                    request.open("GET", connection.address + "/api/v2/tablet/" + name);
                     request.setRequestHeader("Authorization", "Bearer " + connection.key);
-                    if (tag && books.length > 0) request.setRequestHeader("If-None-Match", tag);
+                    if (tag && !isEmpty) request.setRequestHeader("If-None-Match", tag);
                     request.send();
+                }
+                function takePages(text, isNew) {
+                    const told = JSON.parse(text);
+                    if (told.version !== 1 || !Array.isArray(told.pages) || (isNew && !told.pages.length)) return false;
+                    pages = told.pages;
+                    return true;
                 }
                 function isShownAbove(id, text) {
                     const entry = Library.entryForId(id);
@@ -189,15 +195,14 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                         });
                         links = known;
                     });
+                    const renew = (name, isEmpty, use) => read("connection.json", told => read(name + ".tag", tag => refresh(JSON.parse(told), name, tag, isEmpty(), use)));
                     read("handwriting.json", text => {
-                        const told = JSON.parse(text);
-                        if (told.version === 1) pages = told.pages;
+                        if (text) takePages(text, false);
+                        renew("handwriting", () => !pages.length, takePages);
                     });
                     read("catalogue.json", text => {
-                        take(text, false);
-                        read("connection.json", told => read("catalogue.tag", tag => {
-                            refresh(JSON.parse(told), tag);
-                        }));
+                        if (text) take(text, false);
+                        renew("catalogue", () => !books.length, take);
                     });
                 }
                 Connections {

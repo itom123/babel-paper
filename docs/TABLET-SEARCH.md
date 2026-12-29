@@ -34,7 +34,7 @@ The search of the tablet finds handwriting in Latin letters. `library.tablet.han
 
 `/home/root/babel-library/connection.json` has the `https` address of the library and the key of this tablet. Only root can read it. Bring it over USB. The key is for one account and can only read its books. The library can cancel it.
 
-Each time the search opens, the tablet shows its own copy first and then asks for a newer list. Without a network, or with a cancelled key, the copy stays. An empty answer never replaces the copy.
+Each time the search opens, the tablet shows its own copies first and then asks for newer ones: the books (`/tablet/catalogue`) and the handwriting (`/tablet/handwriting`). Neither needs the cable. Without a network, or with a cancelled key, the copy stays. An empty answer never replaces the copy.
 
 ## Rules for each later step
 

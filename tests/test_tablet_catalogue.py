@@ -71,6 +71,13 @@ class Exported(unittest.TestCase):
         self.assertIn("babelEdge.parent = usual.parent;", text)
         self.assertIn("fold.visible = Qt.binding(() => babelKind.status !== Image.Ready);", text)
 
+    def test_both_lists_are_renewed_without_the_cable(self):
+        text = (Path(__file__).resolve().parents[1] / "reader/library-search.qmd").read_text(encoding="utf-8")
+        for name in ("catalogue", "handwriting"):
+            self.assertIn(f'read("{name}.json"', text)
+            self.assertIn(f'renew("{name}"', text)
+        self.assertIn('connection.address + "/api/v2/tablet/" + name', text)
+
     def test_only_wide_letters_of_current_pages_are_sent(self):
         with tempfile.TemporaryDirectory() as temp:
             index = Path(temp) / "notes.sqlite3"
