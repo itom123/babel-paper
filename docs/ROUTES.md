@@ -37,6 +37,7 @@ A sending key could be stolen. Thus a document that changed over Wi-Fi is marked
 
 It needs `/home/root/babel-library/connection.json` with `address` and `send`, a key that can only send. It also needs the file `sent`, the list of notes that the library already has. Without them it does nothing.
 
+- The `wget` of the tablet ends a file at the first zero byte. Thus each body goes as Base64 text, and the SHA-256 is that of the real file.
 - It only reads the documents. It sends a document when nobody changed it for one minute.
 - The description of a document goes last, so an unfinished document is never used.
 - It changes nothing in the system of the tablet. After a restart of the tablet it is off. The computer starts it again when the cable is in, and `babel-paper/start` starts it too.

@@ -6,7 +6,7 @@ place=${BABEL_PLACE:-/home/root/babel-library}
 documents=${BABEL_DOCUMENTS:-/home/root/.local/share/remarkable/xochitl}
 still=${BABEL_STILL:-60}
 mebibyte=1048576
-parts=${BABEL_PARTS:-16}
+parts=${BABEL_PARTS:-12}
 sent="$place/sent"
 work="$place/sending"
 id='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
@@ -26,8 +26,9 @@ trap 'rm -rf "$work"' EXIT
 cd "$documents" || exit 1
 
 post() {
+  openssl base64 -A -in "$2" -out "$work/text" || return 1
   wget -q -T 60 -O - --header "Authorization: Bearer $key" --header "Content-Type: application/octet-stream" --header "Cookie: babel_csrf=$guard" --header "X-CSRF-Token: $guard" \
-    --header "X-Sum: $(sha256sum "$2" | cut -c1-64)" --post-file "$2" "$address/api/v2/tablet/inbox/$1"
+    --header "X-Encoding: base64" --header "X-Sum: $(sha256sum "$2" | cut -c1-64)" --post-file "$work/text" "$address/api/v2/tablet/inbox/$1"
 }
 not_in() { awk -v file="$1" 'BEGIN { while ((getline line < file) > 0) known[line] = 1 } !($0 in known)' "$2"; }
 of_document() { awk -v id="$1" 'substr($0, 1, 36) == id' "$2"; }
