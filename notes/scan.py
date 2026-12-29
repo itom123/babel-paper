@@ -30,6 +30,7 @@ class Report:
     older: int = 0
     missing: int = 0
     unlisted: int = 0
+    kept: int = 0
     problems: list[Problem] = field(default_factory=list)
 
 
@@ -45,8 +46,8 @@ def passages(document: str, page: str, scene: Scene) -> list[Passage]:
 
 
 class Scan:
-    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool, sure: Collection[str] = ()):
-        self.index, self.conn, self.owner, self.source, self.reader, self.full, self.sure = index, index.conn, owner, source, reader, full, sure
+    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool, sure: Collection[str] = (), keep: Collection[str] = ()):
+        self.index, self.conn, self.owner, self.source, self.reader, self.full, self.sure, self.keep = index, index.conn, owner, source, reader, full, sure, keep
         self.report = Report()
 
     def document(self, found: Document) -> None:
@@ -57,6 +58,14 @@ class Scan:
                 return
             if row and row["owner"] != self.owner:
                 self.report.problems.append(Problem(found.id, "", "the document belongs to another account"))
+                return
+            if row and found.is_trashed and found.kind in self.keep:
+                self.report.kept += 1
+                found = found._replace(is_trashed=False)
+            elif row and found.is_trashed and row["kind"] in self.keep:
+                self.report.kept += 1
+                if row["state"] != "present":
+                    self.conn.execute("UPDATE documents SET state='present', changed_at=? WHERE key=?", (now(), row["key"]))
                 return
             is_older = bool(row) and not self.full and found.id not in self.sure and found.modified_ms < row["modified_ms"]
             state = "trashed" if found.is_trashed else "present"
@@ -162,14 +171,15 @@ class Scan:
 
 def scan(
     index: NoteIndex, folder: str | os.PathLike[str], owner: str, *, source: str = "tablet", full: bool = False, part: bool = False, reader: str = "auto", sure: Collection[str] = (),
+    keep: Collection[str] = (),
 ) -> Report:
     owner, root = account(owner), places.local(folder)
     if not isinstance(source, str) or not source.strip():
         raise ValueError("the tablet needs a name")
     if index.path.is_relative_to(root):
         raise places.WrongPlace("the index must be apart from the snapshot of the tablet")
-    snapshot = Snapshot(root)
-    work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure)
+    snapshot = Snapshot(root, keep)
+    work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure, keep)
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]
     for found in snapshot.documents():
         if isinstance(found, Document):

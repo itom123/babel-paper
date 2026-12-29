@@ -135,6 +135,24 @@ class Scanning(NotesCase):
                 scan(self.index, folder, OWNER)
         self.assertEqual(self.texts("typed"), ["typed"])
 
+    def test_the_notes_of_a_book_stay_after_the_book_leaves_the_tablet(self):
+        book, [page] = self.tablet.document("Book", MadePage().text("beside the harbour"), kind="pdf")
+        diary, _ = self.tablet.document("Diary", MadePage().text("beside myself"))
+        self.scan(keep=("pdf", "epub"))
+        for name, title in ((book, "Book"), (diary, "Diary")):
+            self.tablet.describe(name, title, "trash")
+        self.scan()
+        self.assertEqual(self.texts("harbour"), [])
+        report = self.scan(keep=("pdf", "epub"))
+        self.assertEqual((report.kept, self.texts("harbour"), self.texts("myself")), (1, ["beside the harbour"], []))
+        self.tablet.page(book, page, MadePage().text("beside the harbour, once more"))
+        self.scan(keep=("pdf", "epub"))
+        self.assertEqual(self.texts("harbour"), ["beside the harbour, once more"])
+        for path in self.tablet.root.glob(f"{book}*"):
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        self.scan(keep=("pdf", "epub"), part=True)
+        self.assertEqual(self.texts("harbour"), ["beside the harbour, once more"])
+
     def test_the_bin_is_not_read(self):
         name, _ = self.tablet.document("a", MadePage().text("typed"))
         held, _ = self.tablet.document("b", MadePage().text("in a folder"), parent=self.tablet.folder("Folder", "trash"))

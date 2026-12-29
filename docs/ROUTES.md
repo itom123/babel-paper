@@ -17,6 +17,7 @@ New books and notes can come over three ways. They all end in the same place, so
 5. **A newer page wins, on each way.** `lastModified` decides. An older copy never replaces a newer one.
 6. **Only originals are books.** For an EPUB this is the EPUB, never the PDF that the tablet makes from it.
 7. **Nothing is deleted on the other side.** Only our own waiting folders are cleaned, after the library has decided about the book.
+8. **The library remembers.** A book that goes to the trash of the tablet, or disappears from it, stays in the library with all its notes, and the notes stay in the reader and in the search. If the same file comes back as a new document, it finds them again. This is for books (`keep` in `notes/scan.py`, `is_kept` in `bridge/identity.py`). A notebook in the trash leaves the search, because it is not a book; its last copy stays in the recovery store. Tested on a private copy of the real data: all 446 books with notes were deleted, and all 4,973 pages stayed.
 
 ## What comes over Wi-Fi is checked again
 

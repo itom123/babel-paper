@@ -19,6 +19,7 @@ NAME = "layers.sqlite3"
 APPLICATION, VERSION = 0x42504C31, 1
 FORMAT, TIED, LOOSE = 1, 2, 3
 STEP = 8
+BOOKS = ("pdf", "epub")
 AT_ONCE = 50
 SCHEMA = (
     "CREATE TABLE layers(revision TEXT PRIMARY KEY, owner TEXT NOT NULL, format INTEGER NOT NULL, data BLOB NOT NULL) WITHOUT ROWID",
@@ -107,7 +108,7 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
                 counts["kept"] += 1
             else:
                 wanted[row["document"]].append(row)
-        made, reader, snapshot = [], readers.chosen(), Snapshot(root) if wanted else None
+        made, reader, snapshot = [], readers.chosen(), Snapshot(root, BOOKS) if wanted else None
 
         def write() -> None:
             conn.execute("BEGIN IMMEDIATE")
