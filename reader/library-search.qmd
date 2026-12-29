@@ -24,7 +24,16 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 readonly property string kind: filter === qsTr("PDFs") ? "pdf" : filter === search._strEbooks ? "epub" : ""
                 readonly property var found: search.tagFilterCount > 0 ? [] : (isAll || kind ? sorted(matches(asked)) : []).concat(isAll || filter === search._strHWS ? written(asked) : [])
                 readonly property var none: ({ title: "", id: "", place: "", author: "", year: "", kind: "pdf", page: 0 })
-                onFoundChanged: most = step
+                property bool isAlone: false
+                property var usual: null
+                onFoundChanged: {
+                    most = step;
+                    if (!found.length) isAlone = false;
+                }
+                onIsAloneChanged: {
+                    searchListView.model = isAlone ? 0 : usual;
+                    searchListView.positionViewAtBeginning();
+                }
                 readonly property var unseen: new RegExp("[\\u0300-\\u036f\\u00ad\\u200b-\\u200d\\u2060\\ufeff]", "g")
                 readonly property var breaks: new RegExp("[\\s\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e\\u00a1-\\u00a9\\u00ab-\\u00b1\\u00b4-\\u00b8\\u00bb\\u00bf\\u2010-\\u206f\\u3000-\\u3004\\u3008-\\u3020\\u30fb\\uff00-\\uff0f\\uff1a-\\uff20]+", "g")
                 readonly property var wide: new RegExp("[\\u2e80-\\uffff]")
@@ -121,10 +130,9 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     }
                     return rows;
                 }
-                function titleLine(item) {
+                function partOf(item, is) {
                     for (const part of item.children) {
-                        if (part.iconHeight !== undefined) return part;
-                        const found = titleLine(part);
+                        const found = is(part) ? part : partOf(part, is);
                         if (found) return found;
                     }
                     return null;
@@ -132,7 +140,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 function pathOf(row) {
                     if (said[row.id]) return said[row.id];
                     if (row.place) return search.treeExplorer.fullPath(row.place);
-                    return ["Library of Babel", row.author].filter(part => !!part).join("/");
+                    return row.author;
                 }
                 function open(row) {
                     if (row.page) {
@@ -188,9 +196,14 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 }
                 readonly property string folder: "file:///home/root/babel-library/"
                 Component.onCompleted: {
+                    usual = searchListView.model;
                     searchListView.footer = babelRows;
+                    babelChip.parent = listHeader;
+                    babelChip.anchors.verticalCenter = listHeader.verticalCenter;
                     for (const part of listHeader.children) {
-                        if (part.objectName === "searchMatches") part.text = Qt.binding(() => qsTr("%n matches", "", searchListView.elementCount + babelLibrary.found.length));
+                        if (part.objectName !== "searchMatches") continue;
+                        part.text = Qt.binding(() => qsTr("%n matches", "", (babelLibrary.isAlone ? 0 : searchListView.elementCount) + babelLibrary.found.length));
+                        babelChip.anchors.left = part.right;
                     }
                     read("links", text => {
                         const known = {};
@@ -220,6 +233,23 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                         if (left < searchListView.height && babelLibrary.most < babelLibrary.found.length) babelLibrary.most += babelLibrary.step;
                     }
                 }
+                TagPill {
+                    id: babelChip
+                    objectName: "babelChip"
+                    anchors.leftMargin: 32
+                    text: "Library of Babel  " + babelLibrary.found.length
+                    visible: babelLibrary.found.length > 0
+                    selected: babelLibrary.isAlone
+                    onClicked: {
+                        Qt.inputMethod.hide();
+                        babelLibrary.isAlone = !babelLibrary.isAlone;
+                    }
+                }
+                Timer {
+                    interval: 1200
+                    running: babelLibrary.asked.length > 1 && babelLibrary.books.length > 0
+                    onTriggered: console.log("babel library: " + babelLibrary.found.length + " found beside " + searchListView.elementCount + ", rows " + (searchListView.footerItem ? Math.round(searchListView.footerItem.height) : "none") + ", chip " + babelChip.visible)
+                }
                 Timer {
                     id: babelWait
                     interval: 1500
@@ -238,6 +268,28 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     id: babelRows
                     Column {
                         width: searchListView.width - Values.navigatorContentListItemMargin
+                        Item {
+                            width: parent.width
+                            height: 112
+                            visible: babelLibrary.found.length > 0 && !babelLibrary.isAlone
+                            Image {
+                                id: babelSign
+                                source: babelLibrary.folder + "library.svg"
+                                sourceSize: Qt.size(52, 52)
+                                anchors.left: parent.left
+                                anchors.leftMargin: 15
+                                anchors.verticalCenter: babelHeading.verticalCenter
+                            }
+                            ArkControls.Title {
+                                id: babelHeading
+                                type: ArkControls.Title.Large
+                                text: "Library of Babel"
+                                anchors.left: babelSign.status === Image.Ready ? babelSign.right : parent.left
+                                anchors.leftMargin: 20
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 18
+                            }
+                        }
                         Repeater {
                             model: Math.min(babelLibrary.most, babelLibrary.found.length)
                             delegate: ContentListItem {
@@ -253,17 +305,38 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 subtext: row.page ? qsTr("Page") + " " + row.page : row.year
                                 wordHits: row.page ? 1 : 0
                                 thumbnail: babelLibrary.covers[row.id] || ""
-                                archivedWarningVisible: !row.place && babelGet.status !== Image.Ready
+                                archivedWarningVisible: !row.place && babelCloud.status !== Image.Ready
                                 onClicked: babelLibrary.open(row)
                                 Image {
-                                    id: babelGet
-                                    source: babelLibrary.folder + "get.svg"
-                                    sourceSize: Qt.size(36, 36)
+                                    id: babelCloud
+                                    source: babelLibrary.folder + "cloud.svg"
+                                    sourceSize: Qt.size(56, 48)
                                     visible: !row.place && status === Image.Ready
+                                    Component.onCompleted: parent = babelLibrary.partOf(parent, part => part.iconHeight !== undefined) || parent
+                                }
+                                Image {
+                                    id: babelKind
+                                    source: babelLibrary.folder + (row.page ? "ink" : row.kind) + ".svg"
+                                    sourceSize: Qt.size(97, 130)
+                                    visible: !thumbnail && status === Image.Ready
                                     Component.onCompleted: {
-                                        const line = babelLibrary.titleLine(parent);
-                                        if (line) parent = line;
+                                        const fold = babelLibrary.partOf(parent, part => part.objectName === "thumbnailCover");
+                                        const usual = babelLibrary.partOf(parent, part => part.objectName === "thumbnailIcon");
+                                        if (!fold || !usual) return;
+                                        parent = usual.parent;
+                                        anchors.fill = usual.parent;
+                                        babelEdge.parent = usual.parent;
+                                        babelEdge.anchors.fill = usual.parent;
+                                        fold.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);
+                                        usual.visible = Qt.binding(() => !thumbnail && babelKind.status !== Image.Ready);
                                     }
+                                }
+                                Rectangle {
+                                    id: babelEdge
+                                    visible: !!thumbnail
+                                    color: "transparent"
+                                    border.width: Values.hairlineSize
+                                    border.color: Values.colorBlack
                                 }
                             }
                         }

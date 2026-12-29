@@ -40,4 +40,4 @@ It needs `/home/root/babel-library/connection.json` with `address` and `send`, a
 - The `wget` of the tablet ends a file at the first zero byte. Thus each body goes as Base64 text, and the SHA-256 is that of the real file.
 - It only reads the documents. It sends a document when nobody changed it for one minute.
 - The description of a document goes last, so an unfinished document is never used.
-- It changes nothing in the system of the tablet. After a restart of the tablet it is off. The computer starts it again when the cable is in, and `babel-paper/start` starts it too.
+- **It starts by itself** if the owner wants this. `send-install.sh install` adds two files and one link to `/usr/lib/systemd/system`, changes no file that is there, and closes the system partition again. The first send is three minutes after a start of the tablet. `send-install.sh remove` takes all of it away. An update of the tablet also removes it. Without it, the computer starts the sender when the cable is in.
