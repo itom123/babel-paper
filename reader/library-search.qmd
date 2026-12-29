@@ -10,7 +10,8 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 property int rowHeight: 104
                 property int most: Qt.inputMethod.visible ? 3 : 8
                 property string asked: folded(searchHeader.text)
-                property var found: matches(asked)
+                property var pages: []
+                property var found: matches(asked).concat(written(asked))
                 property string notice: ""
                 property var links: ({})
                 property string waiting: ""
@@ -54,7 +55,20 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     }
                     return first.concat(rest);
                 }
+                function written(text) {
+                    if (text.length < 2 || !wide.test(text)) return [];
+                    const each = text.split(" "), rows = [];
+                    for (let i = 0; i < pages.length && rows.length < 200; ++i) {
+                        const page = pages[i];
+                        if (each.every(word => page[3].indexOf(word) >= 0) && Library.entryForId(page[0])) rows.push([page[1], "", "", [page[0]], "", "", page[2]]);
+                    }
+                    return rows;
+                }
                 function open(book) {
+                    if (book[6]) {
+                        search.windowNavigator.open("legacydevice/window/main", { documentId: book[3][0], page: book[6] - 1 });
+                        return;
+                    }
                     const id = documentOf(book);
                     if (id) {
                         search.entityClicked(id, Entity.Type.File);
@@ -92,6 +106,10 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                             if (pair.length === 2) known[pair[0]] = pair[1];
                         });
                         links = known;
+                    });
+                    read("handwriting.json", text => {
+                        const said = JSON.parse(text);
+                        if (said.version === 1) pages = said.pages;
                     });
                     read("catalogue.json", text => {
                         take(text, false);
@@ -216,7 +234,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 width: parent.width
                                 elide: Text.ElideRight
                                 type: ArkControls.Label.LargeSubtle
-                                text: [babelRow.modelData[1], babelRow.modelData[2]].filter(part => !!part).join(" \u00b7 ")
+                                text: babelRow.modelData[6] ? qsTr("Possible handwriting") + " \u00b7 " + qsTr("Page") + " " + babelRow.modelData[6] : [babelRow.modelData[1], babelRow.modelData[2]].filter(part => !!part).join(" \u00b7 ")
                             }
                         }
                         MouseArea {

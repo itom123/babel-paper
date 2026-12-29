@@ -252,10 +252,13 @@ The tests use made-up files. They do not need a network or a tablet.
 
 ## Known gaps
 
-- No bundle was on a tablet. The interface files, the hash table, the palette
-  position, KOReader and Connect are not tested there.
-- For 3.29 the plan trusts the version number that the tablet gives. The catalogue has
-  no hash of the interface program for these builds.
+- On 3.29.1.0 one tablet starts the bundle and makes the hash table. KOReader, the
+  palette and the features that write documents are not tested there.
+- For 3.29.0.153 the plan trusts the version number that the tablet gives. The catalogue
+  has no hash of the interface program for this build. For 3.29.1.0 it has.
+- If the interface program crashes while it closes, the firmware restarts the tablet. This
+  occurred one time in nine stops. The tablet came back with the stock interface and all
+  documents. Do not stop the interface while a person writes or while a book arrives.
 - The start script knows only that a hash table is there. A person makes it again
   for each new bundle.
 - The upstream conflict list is for packages. Two features can still change the

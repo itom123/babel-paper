@@ -4,7 +4,21 @@
 
 `library.tablet.make` writes the catalogue for it: title, authors, year, search words, and the tablet documents with exactly the same file. The catalogue has no file names, checksums, descriptions or notes. Keep it in `/home/root/babel-library/catalogue.json`, readable only by root.
 
-State on 29 December 2026: version 1 loads on 3.29.1.0 without a warning. A person has not yet checked the search on the screen.
+State on 29 December 2026: the section loads on 3.29.1.0 and shows the books of the account. A book arrives in some seconds. A person has not yet checked the handwriting results on the screen.
+
+## Get a book
+
+A book that is not on the tablet is grey. A tap gets it. `fetch-book.sh` does the work: the search writes the number of the book in the file `wanted`, and a systemd unit that lasts until the next restart starts the script.
+
+1. The script asks the library for the SHA-256 of the file.
+2. If a document with the same file is on the tablet, the search opens that document. There is no download.
+3. If not, the script gets the file over `https`, compares the SHA-256, and gives it to the interface program through `librarian`. The book goes to the folder "Library of Babel".
+
+Install `fetch-start.sh` in `xovi/scripts/post-start` and `fetch-stop.sh` in `xovi/scripts/pre-stock`. After a restart of the tablet nothing of this runs until a person starts XOVI.
+
+## Handwriting
+
+The search of the tablet finds handwriting in Latin letters. `library.tablet.handwriting` adds the Chinese, Japanese and Korean handwriting that the computer read. It writes `handwriting.json`: the document, its title, the page and the words. It has only pages of the owner, and only the version that is on the tablet now. The results show "Possible handwriting" and open the document at the page.
 
 ## Connection to one account
 

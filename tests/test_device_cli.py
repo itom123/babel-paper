@@ -17,8 +17,17 @@ from test_device_support import Workshop
 from device import cli
 from device.catalog import Catalog, Profile
 
-GOOD = "machine=reMarkable Ferrari\narch=aarch64\nos=3.29.1.0\nfree_kb=50000000\nend=1\n"
+STABLE = "3.29.1.0"
 STAGING = "3.30.0.121"
+
+
+def facts_of(firmware: str) -> str:
+    system = Profile.load().builds[firmware].system
+    hashes = "".join(f"sha256={sha256} {file}\n" for file, sha256 in system.items())
+    return f"machine=reMarkable Ferrari\narch=aarch64\nos={firmware}\nfree_kb=50000000\n{hashes}end=1\n"
+
+
+GOOD = facts_of(STABLE)
 ACCEPT = [
     word
     for name in ("annotated-filter", "duplicate-annotated", "extract-pages", "bettertoc", "toc")
@@ -43,10 +52,7 @@ class Commands(Workshop):
         return code, output.getvalue(), errors.getvalue()
 
     def use_staging_facts(self) -> None:
-        system = Profile.load().builds[STAGING].system
-        hashes = "".join(f"sha256={sha256} {file}\n" for file, sha256 in system.items())
-        text = GOOD.replace("3.29.1.0", STAGING).replace("end=1", f"{hashes}end=1")
-        self.facts.write_text(text, encoding="utf-8")
+        self.facts.write_text(facts_of(STAGING), encoding="utf-8")
 
     def use_made_up_data(self) -> None:
         for kind, value in ((Catalog, self.catalog), (Profile, self.profile)):
@@ -72,9 +78,15 @@ class Commands(Workshop):
         code, text, _ = self.run_command("plan", "--facts", self.facts)
         self.assertEqual(code, 0)
         self.assertIn("Tablet: untested. No one has approved this plan on a tablet.", text)
-        self.assertIn("Build: known only by its version number.", text)
+        self.assertIn("Build: the interface program and Qt 6.10.3 are the files of this firmware.", text)
         for words in ("Blocked", "Staging only", "Not on this firmware"):
             self.assertNotIn(words, text)
+
+    def test_build_without_hashes_is_known_only_by_its_number(self) -> None:
+        self.facts.write_text(facts_of("3.29.0.153"), encoding="utf-8")
+        code, text, _ = self.run_command("plan", "--facts", self.facts)
+        self.assertEqual(code, 0)
+        self.assertIn("Build: known only by its version number.", text)
 
     def test_staging_plan_shows_what_it_leaves_out(self) -> None:
         self.use_staging_facts()
@@ -92,7 +104,7 @@ class Commands(Workshop):
         self.assertIn("Blocked: floating-toolbar needs remarkable-os<3.30.", errors)
 
     def test_plan_without_the_hashes_of_a_staging_build_stops(self) -> None:
-        self.facts.write_text(GOOD.replace("3.29.1.0", STAGING), encoding="utf-8")
+        self.facts.write_text("".join(line for line in facts_of(STAGING).splitlines(True) if "sha256" not in line), encoding="utf-8")
         code, text, _ = self.run_command("plan", "--facts", self.facts)
         self.assertEqual(code, 1)
         self.assertIn("The facts do not have the SHA-256 of /usr/bin/xochitl. Read the facts again.", text)

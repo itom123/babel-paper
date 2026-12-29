@@ -16,7 +16,7 @@ from device.catalog import Catalog, Feature, Package, Profile
 from device.facts import Facts
 from device.planner import Plan, make_plan
 
-FACTS = Facts("reMarkable Ferrari", "aarch64", "3.29.1.0", 50_000_000)
+FACTS = Facts("reMarkable Ferrari", "aarch64", "3.29.1.0", 50_000_000, system=Profile.load().builds["3.29.1.0"].system)
 READER = "reader-1.zip"
 LOADER = "loader-1.tar.gz"
 

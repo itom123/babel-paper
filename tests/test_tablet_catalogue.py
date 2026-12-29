@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from library.search import words
-from library.tablet import catalogue, originals
+from library.tablet import catalogue, handwriting, originals
 from library.vault import Book
 
 DAY = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -48,3 +48,24 @@ class Exported(unittest.TestCase):
             connection.commit()
             connection.close()
             self.assertEqual(originals(ledger), {ONE: ["now"]})
+
+    def test_only_wide_letters_of_current_pages_are_sent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            index = Path(temp) / "notes.sqlite3"
+            connection = sqlite3.connect(index)
+            connection.executescript("""
+                CREATE TABLE documents(key, id, owner, title, modified_ms, state);
+                CREATE TABLE pages(document, number, newest, revision);
+                CREATE TABLE revisions(key, ink, state);
+                CREATE TABLE inks(key, owner);
+                CREATE TABLE ink_candidates(ink, language, text, status);
+                INSERT INTO documents VALUES(1,'mine','1','Sketches',5,'present'),(2,'other','2','Private of another',6,'present'),(3,'bin','1','Bin',7,'trashed');
+                INSERT INTO pages VALUES(1,4,1,1),(2,1,2,2),(3,1,3,3),(1,NULL,4,4);
+                INSERT INTO revisions VALUES(1,1,'read'),(2,2,'read'),(3,3,'read'),(4,4,'read');
+                INSERT INTO inks VALUES(1,'1'),(2,'2'),(3,'1'),(4,'1');
+                INSERT INTO ink_candidates VALUES(1,'zh-Hans','果 园 plan 一 湖・山边','candidate'),(1,'ko','과수원','candidate'),(1,'en','orchard','candidate'),
+                  (1,'ja','果園','retry-1'),(2,'zh-Hans','秘密','candidate'),(3,'zh-Hans','垃圾','candidate'),(4,'zh-Hans','旧页','candidate');
+            """)
+            connection.commit()
+            connection.close()
+            self.assertEqual(json.loads(handwriting(index, "1"))["pages"], [["mine", "Sketches", 4, "과수원 果园 一湖 山边"]])

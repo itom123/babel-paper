@@ -1,10 +1,25 @@
 # Babel Paper · coordinator
 
-**Target:** full-size Paper Pro with stock Connect, original Windows client and one-way Library of Babel intake. **Release state: host engineering only. No certified tablet builds.** Start at [Issues](https://github.com/itom123/babel-paper/issues/new/choose). [Integration case](https://github.com/itom123/babel-paper/issues/1) · [Source registry](sources.json) · [Worker policy](docs/AUTOMATION.md).
+**Target:** full-size Paper Pro with stock Connect, original Windows client and one-way Library of Babel intake. **Release state: in use on one tablet with 3.29.1.0, started by hand. No certified tablet builds.** Start at [Issues](https://github.com/itom123/babel-paper/issues/new/choose). [Integration case](https://github.com/itom123/babel-paper/issues/1) · [Source registry](sources.json) · [Worker policy](docs/AUTOMATION.md).
 
 Use one row per outcome. [x] means evidence exists for precisely the named step. [ ] means work or verification remains. A recipe, successful import, upstream badge or passing CI is not a hardware result. Update the evidence and the remaining step in the same change. Put private evidence in the operator log, never in issues.
 
-## 3.30.0.121 · 29 December 2026
+## 3.29.1.0 · 29 December 2026
+
+This is the version that the project maintains. It is the newest stable version. Do not use the beta.
+
+- [x] Install the official signed image, turn on Developer Mode and pair again over USB.
+- [x] Start XOVI by hand with small interface changes: text size, bounded pages, default template, full refresh, zoom value and battery value. KOReader, its launcher and the pen palette are off, because the owner does not need them.
+- [x] Pin the checksums of the interface program and Qt Core. A plan for this version stops if they are different.
+- [x] Show the books of one library account in the search of the tablet, with a key that can only read. [Search](docs/TABLET-SEARCH.md)
+- [x] Get a book from the library over the encrypted connection. Asking again gives the same document, not a second one.
+- [x] Collect notes directly from the tablet, read-only. [Notes](docs/NOTES.md)
+- [ ] A person checks handwriting results in the search of the tablet, and opens one page from there.
+- [ ] Record sleep, battery and a day of normal writing with the changes on.
+- [ ] A separate index for the notes in converted EPUB files. [Plan](docs/TABLET-SEARCH.md)
+
+## 3.30.0.121 · stopped
+
 
 See the [compatibility report](docs/RELEASE-330.md) and [checksum ledger](docs/IDENTITY.md). Do not confuse offline application with tablet certification.
 
@@ -12,7 +27,7 @@ See the [compatibility report](docs/RELEASE-330.md) and [checksum ledger](docs/I
 - [x] Rehearse the launcher and 15 interface patches. Nine applied without edits, five with local ports. Test the separate Study panel and the conservative group on the host.
 - [x] Verify existing recovery objects, restore sampled native pages, measure repeat work and check a synthetic OPDS download through a temporary private USB tunnel.
 - [x] Separate EPUB layout, prioritise PDF and notebook ink, and connect exact-match checks to the [Library Notes change](https://github.com/itom123/swarmholler-AA/pull/105).
-- [ ] Port the old toolbar and BetterToC to the new component model. Complete the device gates below before any activation. Do not deploy during the manufacturer's restore.
+The beta is no longer a target. These results stay for a later stable 3.30.
 
 ## Completed host work
 
