@@ -5,6 +5,7 @@ import os
 import re
 import sqlite3
 import tempfile
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
@@ -18,6 +19,8 @@ from .identity import KINDS, LINE, MOST_STEPS, Changed, Found, Owner, _is_whole
 ROW = re.compile(rf"({UUID}) (pdf|epub) (\d{{1,15}}) (\d{{1,12}}) ([0-9a-f]{{64}})")
 MOST_ROWS = 100_000
 BLOCK_BYTES = 1024 * 1024
+DAY = 24 * 3600
+OVER_WIFI = ".over-wifi"
 WAITS = ("waiting", "scan", "gone")
 
 
@@ -36,7 +39,7 @@ class Original(NamedTuple):
 def listed(text: str) -> dict[str, Original]:
     found = {}
     for line in text.splitlines()[:MOST_ROWS]:
-        if said := ROW.fullmatch(line.strip()):
+        if (said := ROW.fullmatch(line.strip())) and int(said[4]) <= time.time() + DAY:
             found[said[1]] = Original(said[1], said[2], int(said[3]), int(said[4]), said[5])
     return found
 
@@ -78,6 +81,15 @@ def about(mirror: Snapshot, document: str) -> list[str]:
     return names[::-1]
 
 
+def describe(mirror: Snapshot, books: Path, document: str) -> int:
+    return sum(put(books / name, (mirror.root / name).read_bytes(), (mirror.root / name).stat().st_mtime_ns) for name in about(mirror, document) if (mirror.root / name).is_file())
+
+
+def describe_again(mirror: Path, books: Path) -> int:
+    held = Snapshot(mirror)
+    return sum(describe(held, books, path.stem) for kind in KINDS for path in books.glob(f"*.{kind}") if path.stem in held.about)
+
+
 def bring(rows: Iterable[Original], mirror: Path, books: Path, pour: Callable[[str, Path], None]) -> dict[str, int]:
     counts, held = Counter(brought=0, there=0, waiting=0), Snapshot(mirror)
     books.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -101,8 +113,7 @@ def bring(rows: Iterable[Original], mirror: Path, books: Path, pour: Callable[[s
                 continue
             finally:
                 Path(name).unlink(missing_ok=True)
-        for name in about(held, one.document):
-            put(books / name, (mirror / name).read_bytes(), (mirror / name).stat().st_mtime_ns)
+        describe(held, books, one.document)
     return dict(counts)
 
 
@@ -111,7 +122,7 @@ def tidy(books: Path, snapshot: Path, conn: sqlite3.Connection) -> int:
     gone = 0
     for path in [path for kind in KINDS for path in books.glob(f"*.{kind}")]:
         if path.stem in done or any((snapshot / f"{path.stem}.{kind}").is_file() for kind in KINDS):
-            for name in (path.name, f"{path.stem}.content", f"{path.stem}.metadata"):
+            for name in (path.name, f"{path.stem}.content", f"{path.stem}.metadata", f"{path.stem}{OVER_WIFI}"):
                 (books / name).unlink(missing_ok=True)
             gone += 1
     return gone

@@ -84,7 +84,7 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str) -> dict[
         for document, rows in wanted.items():
             try:
                 held = {page.id: page for page in snapshot.document(document).pages}
-            except (KeyError, Unreadable):
+            except (KeyError, ValueError, TypeError, AttributeError, OSError, RecursionError, Unreadable):
                 counts["waiting"] += len(rows)
                 continue
             for row in rows:
@@ -93,7 +93,7 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str) -> dict[
                     if digest_of(data) != row["digest"]:
                         raise Unreadable("the page is another version now")
                     made.append((row["revision"], owner, FORMAT, pack(readers.read_page(reader, data))))
-                except (KeyError, OSError, Unreadable):
+                except (KeyError, OSError, ValueError, TypeError, ArithmeticError, RecursionError, Unreadable):
                     counts["waiting"] += 1
             if len(made) >= AT_ONCE:
                 write()

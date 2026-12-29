@@ -15,6 +15,7 @@ while [ $# -gt 0 ]; do case "$1" in --post-file) file=$2; shift 2;; --header) ec
 path=${url#https://library.example/api/v2/tablet/inbox/}
 echo "$path" >> "$FAKE/asked"
 [ "$(sha256sum "$file" | cut -c1-64)" = "$sum" ] || exit 1
+[ -x "$FAKE/meanwhile" ] && "$FAKE/meanwhile"
 [ -f "$FAKE/fail" ] && grep -q "$(cat "$FAKE/fail")" <<< "$path" && exit 1
 case "$path" in
   notes/*) mkdir -p "$FAKE/$(dirname "$path")"; cp "$file" "$FAKE/$path"; echo ok;;
@@ -92,6 +93,20 @@ class Sent(unittest.TestCase):
         self.document(age=5)
         self.run_script()
         self.assertEqual(self.asked, [])
+
+    def test_a_page_that_is_written_during_a_send_is_not_lost(self):
+        name = self.document(pages=('1', '2', '3'))
+        page, about = self.documents / name / '3.rm', self.documents / f'{name}.metadata'
+        (self.fake / 'meanwhile').write_text(f'#!/bin/bash\n[ -f "$FAKE/done" ] && exit\ntouch "$FAKE/done"\necho new ink > "{page}"\necho \'{{"type":"DocumentType","lastModified":"5"}}\' > "{about}"\n')
+        (self.fake / 'meanwhile').chmod(0o755)
+        self.run_script()
+        sent = (self.place / 'sent').read_text()
+        if f'{name}.metadata' in sent:
+            self.assertEqual((self.fake / 'notes' / name / '3.rm').read_text(), 'new ink\n')
+        (self.fake / 'meanwhile').unlink()
+        self.stamp([page, about], 300)
+        self.run_script()
+        self.assertEqual(((self.fake / 'notes' / name / '3.rm').read_text(), self.asked[-1]), ('new ink\n', f'notes/{name}.metadata'))
 
     def test_a_document_that_did_not_arrive_is_sent_again(self):
         name = self.document(pages=('1', '2'))

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
@@ -171,7 +172,10 @@ def scan(
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]
     for found in snapshot.documents():
         if isinstance(found, Document):
-            work.document(found)
+            try:
+                work.document(found)
+            except (ValueError, TypeError, ArithmeticError, RecursionError, MemoryError, sqlite3.IntegrityError, sqlite3.DataError, sqlite3.InterfaceError):
+                work.report.problems.append(Problem(found.id, "", "the document cannot be used"))
         else:
             work.report.problems.append(Problem(found[0], "", found[1]))
     if not part and not work.report.older:

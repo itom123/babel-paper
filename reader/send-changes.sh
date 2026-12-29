@@ -33,8 +33,12 @@ not_in() { awk -v file="$1" 'BEGIN { while ((getline line < file) > 0) known[lin
 of_document() { awk -v id="$1" 'substr($0, 1, 36) == id' "$2"; }
 newest() { awk -v most=0 '$3 > most { most = $3 } END { print most }'; }
 
-find . -type f ! -name '*.pdf' ! -name '*.epub' -exec stat -c '%n %s %Y' {} + | sed 's|^\./||' |
-  grep -E "^$id(\.(metadata|content|pagedata)|/$page(\.rm|-metadata\.json)|\.highlights/$page\.json) " | sort > "$work/now"
+listing() {
+  find . -path "./${1:-}*" -type f ! -name '*.pdf' ! -name '*.epub' -exec stat -c '%n %s %Y' {} + | sed 's|^\./||' |
+    grep -E "^$id(\.(metadata|content|pagedata)|/$page(\.rm|-metadata\.json)|\.highlights/$page\.json) " | sort
+}
+is_still_so() { listing "$document" | cmp -s - "$work/listed"; }
+listing > "$work/now"
 not_in "$sent" "$work/now" > "$work/new"
 late=$(($(date +%s) - still))
 
@@ -42,17 +46,21 @@ send_document() {
   local name size changed
   while read -r name size changed; do
     [ "$size" -le $((parts * mebibyte)) ] || continue
-    cp "$name" "$work/file" 2>/dev/null || return 1
+    cp "$name" "$work/file" 2>/dev/null || return 2
+    is_still_so || return 2
     [ "$(post "notes/$name" "$work/file")" = ok ] || return 1
   done < "$work/rows"
+  is_still_so || return 2
 }
 
 for document in $(cut -c1-36 "$work/new" | sort -u); do
   of_document "$document" "$work/new" > "$work/changed"
   [ "$(newest < "$work/changed")" -le "$late" ] || continue
   { grep -v '\.metadata ' "$work/changed"; grep "^$document\.metadata " "$work/now"; } > "$work/rows"
-  send_document || exit 1
-  { awk -v id="$document" 'substr($0, 1, 36) != id' "$sent"; of_document "$document" "$work/now"; } | sort > "$work/sent" && mv "$work/sent" "$sent"
+  of_document "$document" "$work/now" > "$work/listed"
+  send_document
+  case $? in 1) exit 1 ;; 2) continue ;; esac
+  { awk -v id="$document" 'substr($0, 1, 36) != id' "$sent"; cat "$work/listed"; } | sort > "$work/sent" && mv "$work/sent" "$sent"
 done
 
 find . -maxdepth 1 \( -name '*.pdf' -o -name '*.epub' \) -exec stat -c '%n %s %Y' {} + | sort > "$work/books"

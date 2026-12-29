@@ -132,6 +132,11 @@ class OldPages(unittest.TestCase):
         self.assertTrue(all(abs(x - 100) > 15 for stroke in scene.drawn for x, _ in stroke.points))
         self.assertEqual(len(read(old_page([(6, [(100.0, 20.0), (100.0, 80.0)]), line])).drawn), 1)
 
+    def test_a_page_that_rubs_out_without_end_is_refused_in_good_time(self):
+        far = [(-40_000.0, 0.0), (40_000.0, 40_000.0)] * 5
+        with self.assertRaises(Unreadable):
+            read(old_page([(6, [(x, y + 500 * at) for x, y in far]) for at in range(20)]))
+
     def test_a_hidden_layer_of_an_old_page_is_not_read(self):
         layers = json.dumps({"layers": [{"name": "a"}, {"name": "b", "visible": False}]}).encode()
         scene = read(old_page([[(0, 0), (5, 5)]], layers=2), layers=layers)

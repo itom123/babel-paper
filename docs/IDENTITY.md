@@ -131,6 +131,8 @@ SELECT sha256 FROM pdfs WHERE document=? AND owner=?
 SELECT sha256 FROM known_files WHERE document=? AND kind=? AND size=? AND changed_ns=?
 ```
 
+`listed` has the checksums that the tablet itself reported, for documents that are not in the snapshot. Each audit replaces the whole list, so a wrong row does not stay. It never changes a file that this computer has read.
+
 `changed_ns` is `st_mtime_ns`. Do not calculate it from `st_mtime`. `checked_at` is the time when an audit read these bytes.
 
 ```sql
@@ -138,7 +140,8 @@ CREATE TABLE facts(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE originals(document TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('pdf','epub')), size INTEGER NOT NULL CHECK(size >= 0), changed_ns INTEGER NOT NULL, sha256 TEXT NOT NULL CHECK(length(sha256) = 64), is_whole INTEGER NOT NULL CHECK(is_whole IN (0,1)), read_at TEXT NOT NULL, PRIMARY KEY(document, kind, size, changed_ns, sha256)) WITHOUT ROWID;
 CREATE TABLE latest(document TEXT PRIMARY KEY, kind TEXT NOT NULL, size INTEGER NOT NULL, changed_ns INTEGER NOT NULL) WITHOUT ROWID;
 CREATE VIEW known_files AS SELECT document, kind, size, changed_ns, min(sha256) AS sha256, min(is_whole) AS is_whole, min(read_at) AS checked_at FROM originals GROUP BY document, kind, size, changed_ns HAVING count(*) = 1;
-CREATE VIEW pdfs AS SELECT k.document, f.value AS owner, k.sha256, k.size, k.checked_at FROM latest l JOIN known_files k ON k.document = l.document AND k.kind = l.kind AND k.size = l.size AND k.changed_ns = l.changed_ns JOIN facts f ON f.name = 'account' WHERE k.kind = 'pdf' AND k.is_whole = 1 AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = k.document AND o.is_whole = 1 AND o.sha256 <> k.sha256);
+CREATE TABLE listed(document TEXT PRIMARY KEY, kind TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL CHECK(length(sha256) = 64), read_at TEXT NOT NULL) WITHOUT ROWID;
+CREATE VIEW pdfs AS SELECT k.document, f.value AS owner, k.sha256, k.size, k.checked_at FROM latest l JOIN known_files k ON k.document = l.document AND k.kind = l.kind AND k.size = l.size AND k.changed_ns = l.changed_ns JOIN facts f ON f.name = 'account' WHERE k.kind = 'pdf' AND k.is_whole = 1 AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = k.document AND o.is_whole = 1 AND o.sha256 <> k.sha256) UNION ALL SELECT t.document, f.value, t.sha256, t.size, t.read_at FROM listed t JOIN facts f ON f.name = 'account' WHERE t.kind = 'pdf' AND NOT EXISTS (SELECT 1 FROM originals o WHERE o.document = t.document);
 ```
 
 ## Checksums for a recovery

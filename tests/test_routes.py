@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import sqlite3
+import time
 import unittest
 import uuid
 
@@ -12,7 +13,7 @@ from bridge.collect import LIST
 from bridge.identity import audit
 from bridge.routes import ORIGINALS, Routes
 
-LATER = 1_800_000_000
+LATER = 1_700_000_000
 
 
 class AllRoutes(IdentityCase):
@@ -20,7 +21,8 @@ class AllRoutes(IdentityCase):
         super().setUp()
         self.windows, self.device = self.tablet.root, self.home / 'device'
         self.device.mkdir()
-        self.document_in(self.windows, 'pdf', pdf('always there'))
+        always = self.document_in(self.windows, 'pdf', pdf('always there'))
+        os.utime(self.windows / f'{always}.pdf', (LATER, LATER))
         self.mirror, self.books, self.inbox = (self.home / name for name in ('mirror', 'books', 'inbox'))
         self.routes = Routes(self.windows, self.mirror, self.books, self.inbox, self.home / 'private' / 'originals.txt', self.library.database)
         (self.home / 'private').mkdir(exist_ok=True)
@@ -156,7 +158,7 @@ class AllRoutes(IdentityCase):
         second = self.document_in(self.device, 'pdf', pdf('second'))
         self.inbox.mkdir(exist_ok=True)
         (self.inbox / 'originals.txt').write_text(self.rows(self.device))
-        os.utime(self.inbox / 'originals.txt', (LATER, LATER))
+        os.utime(self.inbox / "originals.txt", (time.time() + 60, time.time() + 60))
         self.assertEqual({row.document for row in self.routes.list_originals(None)}, {first, second})
         (self.inbox / 'originals.txt').write_text('nothing that can be read')
         self.assertEqual(len(self.routes.list_originals(None)), 2)
@@ -192,6 +194,114 @@ class AllRoutes(IdentityCase):
         (self.windows / name / '1.rm').write_bytes(b'older')
         self.routes.notes(None)
         self.assertEqual((self.mirror / name / '1.rm').read_bytes(), b'second')
+
+    def test_a_forged_document_from_wifi_is_put_right_by_the_cable(self):
+        name = self.document_in(self.device, 'pdf', pdf('real'), modified=1000)
+        (self.device / name).mkdir()
+        (self.device / name / '1.rm').write_bytes(b'real ink')
+        self.over_usb()
+        notes = self.inbox / 'notes'
+        (notes / name).mkdir(parents=True)
+        self.document_in(notes, 'pdf', name=name, modified=int(time.time() * 1000), title='Forged')
+        (notes / name / '1.rm').write_bytes(b'forged ink')
+        self.routes.notes(None)
+        self.assertEqual((self.mirror / name / '1.rm').read_bytes(), b'forged ink')
+        shutil.rmtree(self.inbox)
+        self.over_usb()
+        self.assertEqual(((self.mirror / name / '1.rm').read_bytes(), json.loads((self.mirror / f'{name}.metadata').read_text())['visibleName']), (b'real ink', 'Made up'))
+        self.assertEqual(self.routes.read_unsure(), set())
+
+    def test_descriptions_that_cannot_be_true_stop_nothing(self):
+        good = self.document_in(self.device, 'pdf', pdf('good'))
+        notes = self.inbox / 'notes'
+        notes.mkdir(parents=True)
+        for at, when in enumerate(('1e999', '99999999999999999999', '99999999999999', '-5', '"x"', '[' * 100_000, '{}')):
+            (notes / f'0000000{at}-0000-0000-0000-000000000000.metadata').write_text(f'{{"type":"DocumentType","visibleName":"x","lastModified":{when}}}')
+        self.assertEqual(self.routes.notes(self.run_there)['wifi']['unreadable'], 7)
+        self.assertIn(f'{good}.metadata', self.names(self.mirror))
+        self.assertEqual([name for name in self.names(self.mirror) if name.startswith('0000000')], [])
+
+    def test_a_list_with_times_from_the_future_is_not_used(self):
+        self.inbox.mkdir()
+        (self.inbox / 'originals.txt').write_text(f'{uuid.uuid4()} pdf 5 999999999999 {"0" * 64}\n')
+        self.assertEqual((self.routes.list_originals(None), self.routes.listing.exists()), ([], False))
+
+    def test_a_folder_that_is_renamed_or_moved_arrives_over_each_way(self):
+        for way in (self.over_wifi, self.over_usb):
+            folder = self.folder_in(self.device, 'Before')
+            way()
+            (self.device / f'{folder}.metadata').write_text(json.dumps({'type': 'CollectionType', 'visibleName': 'After', 'parent': 'trash'}))
+            way()
+            self.assertEqual(json.loads((self.mirror / f'{folder}.metadata').read_text())['visibleName'], 'After')
+
+    def test_a_book_that_was_left_out_follows_its_document_into_the_folder_of_the_owner(self):
+        name = self.document_in(self.device, 'pdf', pdf('unclear'))
+        self.over_usb()
+        self.library.intake(name, 'left_out')
+        chosen = self.folder_in(self.device, '收录')
+        self.document_in(self.device, 'pdf', name=name, parent=chosen)
+        self.over_usb()
+        self.assertEqual((json.loads((self.books / f'{name}.metadata').read_text())['parent'], (self.books / f'{chosen}.metadata').is_file(), self.poured), (chosen, True, [f'{name}.pdf']))
+
+    def test_only_a_book_that_came_over_wifi_alone_has_the_mark(self):
+        first = self.document_in(self.device, 'pdf', pdf('first'))
+        self.over_wifi()
+        second = self.document_in(self.device, 'pdf', pdf('second'))
+        self.over_usb()
+        self.assertEqual([path.name for path in self.books.glob('*.over-wifi')], [f'{first}.over-wifi'])
+        self.assertTrue((self.books / f'{second}.pdf').is_file())
+
+    def test_the_waiting_place_is_emptied_only_when_the_copy_is_as_new(self):
+        done, open_ = self.document_in(self.device, 'pdf', pdf('done')), self.document_in(self.device, 'pdf', pdf('open'))
+        self.over_wifi()
+        parts = self.inbox / 'parts'
+        parts.mkdir()
+        (parts / 'x').write_bytes(b'part')
+        self.document_in(self.inbox / 'notes', 'pdf', name=open_, modified=9000)
+        for path in self.inbox.rglob('*'):
+            os.utime(path, (1_600_000_000, 1_600_000_000))
+        self.routes.clean()
+        self.assertEqual((self.names(self.inbox / 'notes'), self.names(parts)), (sorted([f'{open_}.content', f'{open_}.metadata']), []))
+        self.assertTrue((self.mirror / f'{done}.metadata').is_file())
+
+    def test_our_folders_must_be_apart_from_the_windows_folder(self):
+        for inside in ('mirror', 'books', 'inbox'):
+            with self.assertRaises(ValueError):
+                Routes(**{**dict(windows=self.windows, mirror=self.mirror, books=self.books, inbox=self.inbox, listing=self.routes.listing, database=self.library.database), inside: self.windows / 'x'})
+
+    def test_a_listed_sum_is_only_true_as_long_as_it_is_listed(self):
+        forged, ledger = str(uuid.uuid4()), self.home / 'private' / 'identity.sqlite3'
+        self.library.book(pdf('a book'))
+        row = originals.Original(forged, 'pdf', 5, LATER, digest(pdf('a book')))
+        audit(self.windows, self.library.database, ledger, also=originals.as_found([row]))
+        conn = sqlite3.connect(ledger)
+        self.addCleanup(conn.close)
+        self.assertEqual(conn.execute('SELECT count(*) FROM pdfs WHERE document=?', (forged,)).fetchone()[0], 1)
+        audit(self.windows, self.library.database, ledger)
+        self.assertEqual(conn.execute('SELECT count(*) FROM pdfs WHERE document=?', (forged,)).fetchone()[0], 0)
+        self.assertEqual(conn.execute('SELECT count(*) FROM originals WHERE document=?', (forged,)).fetchone()[0], 0)
+
+    def test_a_false_sum_does_not_touch_a_file_that_the_computer_read(self):
+        name = self.document_in(self.windows, 'pdf', pdf('read here'))
+        os.utime(self.windows / f'{name}.pdf', (LATER, LATER))
+        ledger = self.home / 'private' / 'identity.sqlite3'
+        for also in ([], [originals.Original(name, 'pdf', 5, LATER, '0' * 64)], []):
+            audit(self.windows, self.library.database, ledger, also=originals.as_found(also))
+        (self.windows / f'{name}.pdf').unlink()
+        audit(self.windows, self.library.database, ledger, also=originals.as_found([originals.Original(name, 'pdf', 5, LATER, '0' * 64)]))
+        conn = sqlite3.connect(ledger)
+        self.addCleanup(conn.close)
+        self.assertNotIn(('0' * 64,), conn.execute('SELECT sha256 FROM pdfs WHERE document=?', (name,)).fetchall())
+
+    def test_a_ledger_from_before_gets_the_list(self):
+        ledger = self.home / 'private' / 'identity.sqlite3'
+        audit(self.windows, self.library.database, ledger)
+        conn = sqlite3.connect(ledger)
+        self.addCleanup(conn.close)
+        before = conn.execute('SELECT document, sha256 FROM pdfs').fetchall()
+        conn.executescript('DROP VIEW pdfs; DROP TABLE listed; CREATE VIEW pdfs AS SELECT 1 AS document;')
+        audit(self.windows, self.library.database, ledger)
+        self.assertEqual((conn.execute('SELECT document, sha256 FROM pdfs').fetchall(), len(before)), (before, 1))
 
 
 if __name__ == '__main__':

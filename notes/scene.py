@@ -15,6 +15,7 @@ CELL = 4.0
 FARTHEST = 50_000.0
 MOST_LETTERS = 1_000_000
 MOST_RUBBED = 100.0
+MOST_CELLS, MOST_STEPS = 1_500_000, 9_000_000
 FIRST_LINE = 33.59375
 TOP_ANCHOR = (0, 0xFFFFFFFFFFFE)
 END_ANCHOR = (0, 0xFFFFFFFFFFFF)
@@ -143,10 +144,15 @@ def without_rubbed(strokes: list[Drawn]) -> list[Drawn]:
     if not any(stroke.tool == ERASER for stroke in strokes):
         return strokes
     gone: set[tuple[int, int]] = set()
+    steps = 0
     kept: list[Drawn] = []
     for stroke in reversed(strokes):
         if stroke.tool == ERASER:
-            gone.update(rubbed(stroke))
+            for cell in rubbed(stroke):
+                gone.add(cell)
+                steps += 1
+                if steps > MOST_STEPS or len(gone) > MOST_CELLS:
+                    raise Unreadable("too much is rubbed out")
             continue
         parts: list[list[tuple[tuple[float, float], float]]] = [[]]
         for (x, y), width in zip(stroke.points, stroke.widths or (stroke.width,) * len(stroke.points), strict=True):
