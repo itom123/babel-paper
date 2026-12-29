@@ -310,7 +310,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 Image {
                                     id: babelCloud
                                     source: babelLibrary.folder + "cloud.svg"
-                                    sourceSize: Qt.size(55, 40)
+                                    sourceSize: Qt.size(56, 48)
                                     visible: !row.place && status === Image.Ready
                                     Component.onCompleted: parent = babelLibrary.partOf(parent, part => part.iconHeight !== undefined) || parent
                                 }
