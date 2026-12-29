@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_notes_made_up import OWNER, STRANGER, MadePage, NotesCase, old_page  # noqa: E402
 
-from notes import layers, places, readers  # noqa: E402
+from notes import layers, places, readers, scene  # noqa: E402
 from notes.index import NoteIndex  # noqa: E402
 
 BUILTIN = readers.chosen("builtin")
@@ -28,6 +28,17 @@ class Shapes(unittest.TestCase):
     def test_a_highlight_keeps_its_words_and_boxes(self):
         said = shaped(MadePage().highlight("marked", top=300.0, colour=9, rgba=(1, 2, 3, 255)))
         self.assertEqual((said["old"], said["lit"]), (False, [["#010203", "marked", [[-500.0, 300.0, 400.0, 50.0]]]]))
+
+    def test_the_name_of_a_colour_counts_when_its_value_is_empty(self):
+        for number, name in ((3, "yellow"), (5, "pink"), (8, "grey"), (14, "blue"), (15, "orange"), (16, "grey")):
+            page = MadePage().highlight("marked", colour=number, rgba=(0, 0, 0, 255))
+            self.assertEqual(shaped(page)["lit"][0][0], name)
+        self.assertEqual(shaped(MadePage().highlight("marked", colour=9, rgba=(0, 0, 0, 255)))["lit"][0][0], "#000000")
+        self.assertEqual(shaped(MadePage().highlight("marked", colour=3, rgba=(254, 253, 96, 255)))["lit"][0][0], "#fefd60")
+
+    def test_see_through_paint_keeps_how_much_it_covers(self):
+        self.assertEqual([scene.paint_of(9, rgba) for rgba in ((33, 30, 28, 64), (199, 199, 198, 255))], ["#211e1c40", "#c7c7c6"])
+        self.assertEqual([scene.paint_of(16, None), scene.paint_of(16, (0, 0, 0, 255))], ["#c7c7c6", "#c7c7c6"])
 
     def test_rubbed_and_hidden_ink_is_not_drawn(self):
         line = [(float(x), 50.0) for x in range(0, 200, 5)]
