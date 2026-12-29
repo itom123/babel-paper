@@ -7,11 +7,21 @@ import zlib
 from unittest import mock
 from uuid import uuid4
 
-from ink.batch import process, read_lines
+from ink.batch import PROBE, EngineDown, process, read_lines
 from notes import NoteIndex, scan
 from notes.snapshot import Part
 from notes.scene import Unreadable
 from test_vectors import sample
+
+
+class Line:
+    points = ((10.0, 10.0), (90.0, 12.0))
+
+
+class TwoLines:
+    def __init__(self):
+        self.strokes = (Line(), Line())
+        self.rows = tuple((line,) for line in self.strokes)
 
 
 class Batch(unittest.TestCase):
@@ -67,10 +77,27 @@ class Batch(unittest.TestCase):
 
     def test_failures_are_bounded(self):
         def broken(rows):
-            raise RuntimeError('busy')
+            if rows[0]['strokes'] == PROBE:
+                return [{'ko': '三'}]
+            raise RuntimeError('this page')
         for expected in (1, 1, 1, 0):
             self.assertEqual(process(self.index, '7', languages=['ko'], recognise=broken), expected)
         self.assertEqual(self.index.conn.execute('SELECT status FROM ink_candidates').fetchone()[0], 'held')
+
+    def test_an_engine_that_is_down_costs_no_page(self):
+        def down(rows):
+            raise RuntimeError('busy')
+        for _ in range(4):
+            with self.assertRaises(EngineDown):
+                process(self.index, '7', languages=['ko'], recognise=down)
+        self.assertEqual(self.index.conn.execute('SELECT count(*) FROM ink_candidates').fetchone()[0], 0)
+        self.assertEqual(process(self.index, '7', languages=['ko'], recognise=lambda rows: [{'ko': '三'} for _ in rows]), 1)
+
+    def test_lines_that_were_read_are_kept_after_the_last_try(self):
+        with mock.patch('ink.batch.unpack', return_value=TwoLines()):
+            for _ in range(3):
+                process(self.index, '7', languages=['ko'], recognise=lambda rows: [{'ko': '첫 줄'}, {}])
+        self.assertEqual(tuple(self.index.conn.execute('SELECT text, status FROM ink_candidates').fetchone()), ('첫 줄', 'candidate'))
 
     @unittest.skipUnless(os.environ.get('PAPER_INK_TEST') == '1', 'Requires native recognition')
     def test_windows_batch(self):

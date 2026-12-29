@@ -25,7 +25,9 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     bottom: parent.bottom
                     bottomMargin: Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
                 }
-                onAskedChanged: if (!waiting) notice = ""
+                onAskedChanged: {
+                    if (!waiting) notice = "";
+                }
                 readonly property var unseen: new RegExp("[\\u0300-\\u036f\\u00ad\\u200b-\\u200d\\u2060\\ufeff]", "g")
                 readonly property var breaks: new RegExp("[\\s\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e\\u00a1-\\u00a9\\u00ab-\\u00b1\\u00b4-\\u00b8\\u00bb\\u00bf\\u2010-\\u206f\\u3000-\\u3004\\u3008-\\u3020\\u30fb\\uff00-\\uff0f\\uff1a-\\uff20]+", "g")
                 readonly property var wide: new RegExp("[\\u2e80-\\uffff]")

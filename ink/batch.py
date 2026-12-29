@@ -78,6 +78,23 @@ def process(index, owner, limit=10, languages=None, recognise=read_lines):
     return len(pages)
 
 
+PROBE = [[(200, 400), (900, 400)], [(300, 800), (800, 800)], [(100, 1300), (1000, 1300)]]
+
+
+class EngineDown(RuntimeError):
+    pass
+
+
+def check_engine(recognise, languages):
+    try:
+        replies = recognise([{'languages': languages, 'strokes': PROBE}])
+        is_working = len(replies) == 1 and isinstance(replies[0], dict)
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+        is_working = False
+    if not is_working:
+        raise EngineDown('The engine does not answer')
+
+
 def apply_batch(index, pages, requests, recognise):
     if not pages:
         return
@@ -92,6 +109,7 @@ def apply_batch(index, pages, requests, recognise):
             apply_batch(index, pages[:mid], requests, recognise)
             apply_batch(index, pages[mid:], requests, recognise)
             return
+        check_engine(recognise, pages[0][1])
         replies = [{} for _ in range(last - first)]
     with index.writing() as conn:
         for key, wanted, start, stop in pages:
@@ -102,7 +120,9 @@ def apply_batch(index, pages, requests, recognise):
                     failed = True
                     previous = conn.execute('SELECT status FROM ink_candidates WHERE ink=? AND language=?', (key, lang)).fetchone()
                     state = {'retry-1': 'retry-2', 'retry-2': 'held'}.get(previous[0] if previous else '', 'retry-1')
-                    text = ''
+                    said = [text.strip() for text in texts if isinstance(text, str) and text.strip()] if state == 'held' else []
+                    text = '\n'.join(said)
+                    state = 'candidate' if said else state
                 else:
                     text = '\n'.join(row.strip() for row in texts if row.strip())
                     state = 'candidate' if text else 'checked-empty' if texts else 'held'
