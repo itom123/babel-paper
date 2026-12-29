@@ -29,3 +29,28 @@ Each time the search opens, the tablet shows its own copy first and then asks fo
 3. New notes from the tablet without the Windows app, with a read-only copy.
 4. Get a book from a search result.
 5. Notes, and later the text of books, in the search on the tablet.
+
+## Planned: converted EPUB files of the tablet
+
+The tablet makes its own PDF from each EPUB. Its pages are not the pages of the book in the library. Notes and highlights in an EPUB belong to this PDF. The search must find them, but the PDF is not a book.
+
+**Principle:** the library keeps a *tablet copy* as its own kind of entry. It is never an item in the vault.
+
+| Question | Decision |
+| --- | --- |
+| What identifies it? | The document on the tablet, together with the SHA-256 of its EPUB |
+| Where is the PDF? | Only in the private store of the notes. Never in the vault, a feed, a download or a public page |
+| How does it belong to a book? | By the exact SHA-256 of the EPUB. Without a match it stands alone. A title is only a suggestion that the owner confirms |
+| Which page number is shown? | "Tablet page 12". Never a page of the book |
+| What if the text size changes? | The tablet makes a new PDF. The old notes stay with the version in which they were written |
+| Who sees it? | Only the owner |
+
+Order of work, later:
+
+1. Decide the kind of a document from the `fileType` in its `.content` file, not from the files that are there. An EPUB whose PDF arrives first must wait. Test: a converted PDF never becomes a book.
+2. Give the search its own group for tablet copies, with the name of the book and the tablet page.
+3. Show the page from the private PDF, with the handwriting on it.
+4. Find the place in the EPUB from the highlighted text. If the text occurs more than one time, show no place.
+5. Put this group into the search of the library and of the tablet.
+
+It is complete when a word that was highlighted or written in an EPUB is found in both searches, opens the correct tablet page, and the vault has no more entries than before.
