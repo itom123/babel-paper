@@ -8,13 +8,23 @@ State on 29 December 2026: the section loads on 3.29.1.0 and shows the books of 
 
 ## Get a book
 
-A book with this sign is not on the tablet. A tap gets it. `fetch-book.sh` does the work: the search writes the number of the book in the file `wanted`, and a systemd unit that lasts until the next restart starts the script.
+A book with this sign is not on the tablet. A tap gets it. `fetch-book.sh` does the work: the search writes the number of the book in the file `wanted`, and a systemd unit starts the script.
 
 1. The script asks the library for the SHA-256 of the file.
 2. If a document with the same file is on the tablet, the search opens that document. There is no download.
 3. If not, the script gets the file over `https`, compares the SHA-256, and gives it to the interface program through `librarian`. The book goes to the folder "Library of Babel".
 
-Install `fetch-start.sh` in `xovi/scripts/post-start` and `fetch-stop.sh` in `xovi/scripts/pre-stock`. After a restart of the tablet nothing of this runs until a person starts XOVI.
+Install `fetch-start.sh` in `xovi/scripts/post-start` and `fetch-stop.sh` in `xovi/scripts/pre-stock`. 
+
+## After a restart of the tablet
+
+The search comes back by itself. `babel-search.service` runs `search-start.sh boot` at the moment when the encrypted storage opens (`xochitl-home-ready.target`), about five seconds after the start. The interface has not opened a document yet.
+
+- It uses the normal start of XOVI, with one difference: the interface is not closed, it is started anew. A close made the tablet restart one time in nine stops.
+- **It cannot hold the tablet in a loop.** Each start is counted in `search.tries`, and 90 seconds of normal work clear the count. After three starts that did not last, the tablet stays plain for one start.
+- The start of XOVI looks at the model and the firmware first. On another firmware nothing changes.
+- `send-install.sh install` puts the unit in its place, and `remove` takes it away. An update of the tablet also removes it.
+- Tested on 29 December 2026 with real restarts: the search and the sender were back 15 seconds after the start.
 
 ## Handwriting
 

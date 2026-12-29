@@ -1,9 +1,12 @@
 [Unit]
 Description=Send new notes and books to the library
 ConditionPathExists=/home/root/babel-library/send-when-still.sh
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 ExecStart=/bin/bash /home/root/babel-library/send-when-still.sh
+Restart=on-failure
+RestartSec=900
 Nice=15
 IOSchedulingClass=idle

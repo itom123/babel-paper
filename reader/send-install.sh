@@ -2,8 +2,8 @@
 set -u
 place=/home/root/babel-library
 units=/usr/lib/systemd/system
-names="babel-send.service babel-send.timer babel-send.path"
-links="timers.target.wants/babel-send.timer multi-user.target.wants/babel-send.path"
+names="babel-send.service babel-send.timer babel-send.path babel-search.service"
+links="timers.target.wants/babel-send.timer multi-user.target.wants/babel-send.path multi-user.target.wants/babel-search.service"
 
 lock() { sync; mount -o remount,ro /; }
 remove() { for name in $links $names; do rm -f "$units/$name"; done; }
@@ -11,7 +11,7 @@ remove() { for name in $links $names; do rm -f "$units/$name"; done; }
 case "${1:-}" in install|remove) ;; *) echo "install or remove"; exit 64 ;; esac
 [ "$(cat /sys/devices/soc0/machine)" = "reMarkable Ferrari" ] || { echo "another model"; exit 1; }
 if [ "$1" = install ]; then
-  for name in $names send-when-still.sh; do [ -s "$place/$name" ] || { echo "$name is not there"; exit 1; }; done
+  for name in $names send-when-still.sh search-start.sh; do [ -s "$place/$name" ] || { echo "$name is not there"; exit 1; }; done
   [ "$(df -k / | awk 'NR == 2 { print $4 }')" -gt 5000 ] || { echo "no room"; exit 1; }
 fi
 mount -o remount,rw / || exit 1

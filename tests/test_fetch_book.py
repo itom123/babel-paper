@@ -83,6 +83,16 @@ class Fetched(unittest.TestCase):
         self.assertEqual(self.want(item=str(uuid4()), asks=0)[2], first[2])
         self.assertEqual(len(self.imported), 1)
 
+    def test_a_book_that_the_owner_moved_or_renamed_opens_where_it_is_now(self):
+        first = self.want()
+        about = self.documents / f'{first[2]}.metadata'
+        for said in ({'parent': str(uuid4())}, {'parent': '', 'visibleName': 'My own name'}):
+            about.write_text(json.dumps({'type': 'DocumentType', **said}))
+            self.assertEqual(self.want(asks=0), first)
+            (self.place / 'links').unlink()
+            self.assertEqual(self.want(asks=0), first)
+        self.assertEqual(len(self.imported), 1)
+
     def test_a_book_in_the_bin_comes_again(self):
         first = self.want()
         (self.documents / f'{first[2]}.metadata').write_text('{"type": "DocumentType", "parent": "trash"}')

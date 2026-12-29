@@ -1,0 +1,13 @@
+[Unit]
+Description=Add the library to the search of the tablet after a start
+After=xochitl-home-ready.target
+RequiresMountsFor=/home/root/babel-library
+ConditionPathExists=/home/root/babel-library/search-start.sh
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/root/babel-library/search-start.sh boot
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
