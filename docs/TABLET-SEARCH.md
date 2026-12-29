@@ -1,6 +1,6 @@
 # Library of Babel in the tablet search
 
-`reader/library-search.qmd` adds one section to the search of the tablet. It shows the books of the owner. The results of the tablet stay as they are.
+`reader/library-search.qmd` puts the books of the owner into the list of results of the tablet. They come after the results of the tablet, in the same rows (`ContentListItem`), and scroll with them. Nothing lies over the page. The number of matches counts both. A book that the tablet already shows by its name is not shown again. A book that is not on the tablet has a sign at the right end of its title. This is `/home/root/babel-library/get.svg`, a drawing of the owner's choice that is not in this repository. Without the file it is the cloud of reMarkable. The filters PDFs, Ebooks and Handwriting and the sorting by name operate on both.
 
 `library.tablet.make` writes the catalogue for it: title, authors, year, search words, and the tablet documents with exactly the same file. The catalogue has no file names, checksums, descriptions or notes. Keep it in `/home/root/babel-library/catalogue.json`, readable only by root.
 
@@ -8,7 +8,7 @@ State on 29 December 2026: the section loads on 3.29.1.0 and shows the books of 
 
 ## Get a book
 
-A book that is not on the tablet is grey. A tap gets it. `fetch-book.sh` does the work: the search writes the number of the book in the file `wanted`, and a systemd unit that lasts until the next restart starts the script.
+A book with this sign is not on the tablet. A tap gets it. `fetch-book.sh` does the work: the search writes the number of the book in the file `wanted`, and a systemd unit that lasts until the next restart starts the script.
 
 1. The script asks the library for the SHA-256 of the file.
 2. If a document with the same file is on the tablet, the search opens that document. There is no download.
