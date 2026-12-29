@@ -43,8 +43,8 @@ def passages(document: str, page: str, scene: Scene) -> list[Passage]:
 
 
 class Scan:
-    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool, part: bool):
-        self.index, self.conn, self.owner, self.source, self.reader, self.full, self.part = index, index.conn, owner, source, reader, full, part
+    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool):
+        self.index, self.conn, self.owner, self.source, self.reader, self.full = index, index.conn, owner, source, reader, full
         self.report = Report()
 
     def document(self, found: Document) -> None:
@@ -76,10 +76,13 @@ class Scan:
             self.report.documents += 1
             for page in found.pages:
                 self.page(key, found.id, page, is_older)
-            if not is_older and not self.part:
+            if not is_older:
                 self.conn.execute(
                     "UPDATE pages SET number=NULL WHERE document=? AND number IS NOT NULL AND id NOT IN (SELECT value FROM json_each(?))",
-                    (key, json.dumps([page.id for page in found.pages])))
+                    (key, json.dumps([*(page.id for page in found.pages), *found.absent])))
+                self.report.problems += [Problem(found.id, page, "the page is in the list but its file is absent") for page, in self.conn.execute(
+                    "SELECT id FROM pages WHERE document=? AND number IS NOT NULL AND id IN (SELECT value FROM json_each(?)) ORDER BY number",
+                    (key, json.dumps(found.absent)))]
 
     def page(self, document: int, name: str, page: Page, is_older: bool) -> None:
         self.report.pages += 1
@@ -164,7 +167,7 @@ def scan(
     if index.path.is_relative_to(root):
         raise places.WrongPlace("the index must be apart from the snapshot of the tablet")
     snapshot = Snapshot(root)
-    work = Scan(index, owner, source.strip(), readers.chosen(reader), full, part)
+    work = Scan(index, owner, source.strip(), readers.chosen(reader), full)
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]
     for found in snapshot.documents():
         if isinstance(found, Document):

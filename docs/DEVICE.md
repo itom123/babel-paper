@@ -106,6 +106,19 @@ Use the same feature options in steps 2, 3 and 4.
   presets have no eraser and no selection tool, because upstream does not publish
   one value that they need. Add them on the tablet.
 
+## Recovery tool and hash table: results of 29 December 2026
+
+- `rm_recover` 1.14.1 has no option to select an image. `restore` ignores files that
+  are already in its data folder. It downloaded 3.28.0.172, wrote it to the two system
+  slots and sent `oem lock-reset`. Developer mode was off after that.
+- Get a later stable version with the software update on the tablet. 3.29.1.0 was the
+  newest stable image for this model. The two 3.30 images were only in the beta folder.
+- After a restore from 3.30, the tablet did not accept its passcode. The owner then did a
+  factory reset. Have a verified copy of all documents before a restore.
+- `rebuild_hashtable` stops the interface and then waits for Enter. Without a terminal
+  that prompt is not visible, and the tablet has no interface or sync until someone
+  stops the script. Use `ssh -t`, with a person at the tablet.
+
 ## Firmware 3.30.0.121
 
 **Staging only.** The bundle has the XOVI base and no other feature. Use it to test
