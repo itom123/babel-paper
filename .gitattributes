@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.sh text eol=lf
 *.qmd text eol=lf
+*.service text eol=lf
+*.timer text eol=lf

@@ -60,7 +60,7 @@ class Exported(unittest.TestCase):
         text = (Path(__file__).resolve().parents[1] / "reader/library-search.qmd").read_text(encoding="utf-8")
         self.assertIn("searchListView.footer = babelRows", text)
         self.assertIn("delegate: ContentListItem", text)
-        for over in ("z: 2", "bottomMargin", "ListView {", "Rectangle {"):
+        for over in ("z: 2", "listViewHandler", "ListView {", "Rectangle {"):
             self.assertNotIn(over, text)
 
     def test_only_wide_letters_of_current_pages_are_sent(self):

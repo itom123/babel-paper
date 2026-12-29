@@ -1,0 +1,9 @@
+[Unit]
+Description=Send new notes and books to the library every five minutes
+
+[Timer]
+OnBootSec=180
+OnUnitInactiveSec=300
+
+[Install]
+WantedBy=timers.target
