@@ -26,7 +26,7 @@ Each time the search opens, the tablet shows its own copy first and then asks fo
 
 1. Titles and authors on the tablet, without a network.
 2. Notes in the main search of the Library, also possible handwriting.
-3. New notes from the tablet without the Windows app, with a read-only copy.
+3. New notes from the tablet without the Windows app, with a read-only copy: `bridge.collect`.
 4. Get a book from a search result.
 5. Notes, and later the text of books, in the search on the tablet.
 

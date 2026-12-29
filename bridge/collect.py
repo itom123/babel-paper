@@ -1,0 +1,114 @@
+import io
+import json
+import os
+import re
+import tarfile
+import tempfile
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Callable, Iterable, Iterator
+
+UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+PAGE = rf'(?:{UUID}|\d{{1,5}})'
+NAME = re.compile(rf'({UUID})(?:\.(?:metadata|content|pagedata)|/{PAGE}(?:\.rm|-metadata\.json)|\.highlights/{PAGE}\.json)')
+FOLDER = '/home/root/.local/share/remarkable/xochitl'
+LIST = f"cd {FOLDER} && find . -type f ! -name '*.pdf' ! -name '*.epub'"
+SEND = f'cd {FOLDER} && tar -cf - -T -'
+MOST_BYTES = 64 * 1024 * 1024
+AT_ONCE = 2000
+
+
+class Local:
+    def __init__(self, root: Path):
+        self.root = root
+
+    def listing(self) -> set[str]:
+        return {
+            name for path in self.root.rglob('*')
+            if NAME.fullmatch(name := path.relative_to(self.root).as_posix()) and path.is_file() and not path.is_symlink()}
+
+    def read(self, names: Iterable[str]) -> Iterator[tuple[str, bytes, int]]:
+        for name in names:
+            path = self.root / name
+            yield name, path.read_bytes(), path.stat().st_mtime_ns
+
+
+class Tablet:
+    def __init__(self, run: Callable[[str, bytes], bytes]):
+        self.run = run
+
+    def listing(self) -> set[str]:
+        said = self.run(LIST, b'').decode('utf-8', 'replace').splitlines()
+        return {name for line in said if NAME.fullmatch(name := line.strip().removeprefix('./'))}
+
+    def read(self, names: Iterable[str]) -> Iterator[tuple[str, bytes, int]]:
+        names = list(names)
+        for start in range(0, len(names), AT_ONCE):
+            asked = set(names[start:start + AT_ONCE])
+            data = self.run(SEND, ''.join(f'{name}\n' for name in sorted(asked)).encode())
+            with tarfile.open(fileobj=io.BytesIO(data), mode='r:') as packed:
+                for member in packed:
+                    if member.isfile() and member.name in asked and member.size <= MOST_BYTES:
+                        yield member.name, packed.extractfile(member).read(), int(member.mtime) * 10**9
+
+
+def modified(data: bytes) -> int | None:
+    try:
+        said = json.loads(data)
+        return int(said['lastModified']) if said.get('type') == 'DocumentType' else 0
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def known(path: Path) -> int | None:
+    try:
+        return modified(path.read_bytes())
+    except FileNotFoundError:
+        return None
+
+
+def put(path: Path, data: bytes, changed: int) -> bool:
+    if path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix='.arriving-')
+    try:
+        with os.fdopen(handle, 'wb') as out:
+            out.write(data)
+        os.utime(name, ns=(changed, changed))
+        os.replace(name, path)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+    return True
+
+
+def last(name: str) -> int:
+    return 2 if name.endswith('.metadata') else 1 if name.endswith('.content') else 0
+
+
+def collect(source, mirror: Path, is_first_voice: bool = False) -> dict[str, int]:
+    mirror.mkdir(parents=True, exist_ok=True, mode=0o700)
+    counts, parts, about = Counter(documents=0, files=0), defaultdict(set), {}
+    for name in source.listing():
+        parts[NAME.fullmatch(name)[1]].add(name)
+    for name, data, changed in source.read(sorted(f'{one}.metadata' for one in parts if f'{one}.metadata' in parts[one])):
+        now, before = modified(data), known(mirror / name)
+        if now is None:
+            counts['unreadable'] += 1
+        elif before is None or now > before or is_first_voice and now == before and any(not (mirror / one).is_file() for one in parts[name.removesuffix('.metadata')]):
+            about[name] = data, changed
+        elif is_first_voice and now == before:
+            counts['files'] += put(mirror / name, data, changed)
+    arrived = defaultdict(dict)
+    for name, data, changed in source.read(sorted(one for name in about for one in parts[name.removesuffix('.metadata')] if one != name)):
+        arrived[NAME.fullmatch(name)[1]][name] = data, changed
+    for name, said in about.items():
+        document = name.removesuffix('.metadata')
+        if parts[document] - arrived[document].keys() != {name}:
+            counts['incomplete'] += 1
+            continue
+        for one, (data, changed) in sorted({**arrived[document], name: said}.items(), key=lambda pair: (last(pair[0]), pair[0])):
+            counts['files'] += put(mirror / one, data, changed)
+        counts['documents'] += 1
+    return dict(counts)
