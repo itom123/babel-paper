@@ -121,6 +121,14 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     }
                     return rows;
                 }
+                function titleLine(item) {
+                    for (const part of item.children) {
+                        if (part.iconHeight !== undefined) return part;
+                        const found = titleLine(part);
+                        if (found) return found;
+                    }
+                    return null;
+                }
                 function pathOf(row) {
                     if (said[row.id]) return said[row.id];
                     if (row.place) return search.treeExplorer.fullPath(row.place);
@@ -238,17 +246,25 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                                 onRowChanged: babelLibrary.wantCover(row.id)
                                 Component.onCompleted: babelLibrary.wantCover(row.id)
                                 type: Entity.Type.File
-                                filetype: row.kind === "epub" ? Entity.FileType.Epub : Entity.FileType.Pdf
+                                filetype: Entity.FileType.Pdf
                                 title: row.title
                                 path: babelLibrary.pathOf(row)
-                                publicationDate: row.kind === "epub" ? row.year : ""
                                 size: ""
-                                showMetadata: row.kind !== "epub"
                                 subtext: row.page ? qsTr("Page") + " " + row.page : row.year
                                 wordHits: row.page ? 1 : 0
                                 thumbnail: babelLibrary.covers[row.id] || ""
-                                archivedWarningVisible: !row.place
+                                archivedWarningVisible: !row.place && babelGet.status !== Image.Ready
                                 onClicked: babelLibrary.open(row)
+                                Image {
+                                    id: babelGet
+                                    source: babelLibrary.folder + "get.svg"
+                                    sourceSize: Qt.size(36, 36)
+                                    visible: !row.place && status === Image.Ready
+                                    Component.onCompleted: {
+                                        const line = babelLibrary.titleLine(parent);
+                                        if (line) parent = line;
+                                    }
+                                }
                             }
                         }
                     }
