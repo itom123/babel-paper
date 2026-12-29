@@ -12,6 +12,9 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 property string asked: folded(searchHeader.text)
                 property var found: matches(asked)
                 property string notice: ""
+                property var links: ({})
+                property string waiting: ""
+                property int looks: 0
                 property bool shown: found.length > 0 && !!searchProperties.filterObject && searchProperties.filterObject.label === search._strAll
                 visible: shown
                 color: "white"
@@ -22,7 +25,7 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     bottom: parent.bottom
                     bottomMargin: Qt.inputMethod.visible ? Qt.inputMethod.keyboardRectangle.height : 0
                 }
-                onAskedChanged: notice = ""
+                onAskedChanged: if (!waiting) notice = ""
                 readonly property var unseen: new RegExp("[\\u0300-\\u036f\\u00ad\\u200b-\\u200d\\u2060\\ufeff]", "g")
                 readonly property var breaks: new RegExp("[\\s\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e\\u00a1-\\u00a9\\u00ab-\\u00b1\\u00b4-\\u00b8\\u00bb\\u00bf\\u2010-\\u206f\\u3000-\\u3004\\u3008-\\u3020\\u30fb\\uff00-\\uff0f\\uff1a-\\uff20]+", "g")
                 readonly property var wide: new RegExp("[\\u2e80-\\uffff]")
@@ -33,6 +36,8 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     return key.indexOf(" " + word) >= 0 || ((word.length >= 4 || wide.test(word)) && key.indexOf(word) >= 0);
                 }
                 function documentOf(book) {
+                    const link = links[book[5]];
+                    if (link && Library.entryForId(link)) return link;
                     for (let i = 0; i < book[3].length; ++i) {
                         if (Library.entryForId(book[3][i])) return book[3][i];
                     }
@@ -49,11 +54,43 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                 }
                 function open(book) {
                     const id = documentOf(book);
-                    if (id) search.entityClicked(id, Entity.Type.File);
-                    else notice = qsTr("Not on this tablet yet");
+                    if (id) {
+                        search.entityClicked(id, Entity.Type.File);
+                        return;
+                    }
+                    if (!book[5] || waiting) return;
+                    waiting = book[5];
+                    looks = 0;
+                    notice = qsTr("Getting the book");
+                    keep("status", "");
+                    keep("wanted", book[5] + "\n" + String(book[0]).split("\n").join(" ") + "\n");
+                    babelWait.start();
+                }
+                function look(text) {
+                    const said = text.trim().split(" ");
+                    if (said[1] !== waiting || said[0] === "getting") return;
+                    babelWait.stop();
+                    waiting = "";
+                    if (said[0] === "done") {
+                        const known = Object.assign({}, links);
+                        known[said[1]] = said[2];
+                        links = known;
+                        notice = "";
+                        search.entityClicked(said[2], Entity.Type.File);
+                    } else {
+                        notice = said[2] === "connection" ? qsTr("No connection") : qsTr("The book did not arrive");
+                    }
                 }
                 Component.onCompleted: {
                     listViewHandler.anchors.bottomMargin = Qt.binding(() => babelLibrary.shown ? babelLibrary.height + babelLibrary.anchors.bottomMargin : 0);
+                    read("links", text => {
+                        const known = {};
+                        text.split("\n").forEach(line => {
+                            const pair = line.split(" ");
+                            if (pair.length === 2) known[pair[0]] = pair[1];
+                        });
+                        links = known;
+                    });
                     read("catalogue.json", text => {
                         take(text, false);
                         read("connection.json", said => read("catalogue.tag", tag => refresh(JSON.parse(said), tag)));
@@ -99,6 +136,21 @@ AFFECT /qml/device/view/syncserviceexplorer/ExplorerSearch.qml
                     request.setRequestHeader("Authorization", "Bearer " + connection.key);
                     if (tag && books.length > 0) request.setRequestHeader("If-None-Match", tag);
                     request.send();
+                }
+                Timer {
+                    id: babelWait
+                    interval: 1500
+                    repeat: true
+                    onTriggered: {
+                        babelLibrary.looks += 1;
+                        if (babelLibrary.looks > 600) {
+                            stop();
+                            babelLibrary.waiting = "";
+                            babelLibrary.notice = qsTr("The book did not arrive");
+                            return;
+                        }
+                        babelLibrary.read("status", babelLibrary.look);
+                    }
                 }
                 Rectangle {
                     width: parent.width
