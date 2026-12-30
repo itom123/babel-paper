@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from . import words
+from . import typeset, words
 
 HIGHLIGHTERS = {5, 18, 23}
 ERASER = 6
@@ -16,10 +16,9 @@ FARTHEST = 50_000.0
 MOST_LETTERS = 1_000_000
 MOST_RUBBED = 100.0
 MOST_CELLS, MOST_STEPS = 1_500_000, 9_000_000
-FIRST_LINE = 33.59375
 TOP_ANCHOR = (0, 0xFFFFFFFFFFFE)
 END_ANCHOR = (0, 0xFFFFFFFFFFFF)
-LINE_HEIGHTS = {"heading": 150.0, "bullet": 35.0, "bullet2": 35.0, "checkbox": 35.0, "checked": 35.0}
+OLD_PAPER = (1404, 1872)
 STYLES = {0: "plain", 1: "plain", 2: "heading", 3: "bold", 4: "bullet", 5: "bullet2", 6: "checkbox", 7: "checked"}
 COLOURS = {
     0: "black", 1: "grey", 2: "white", 3: "yellow", 4: "green", 5: "pink", 6: "blue", 7: "red", 8: "grey",
@@ -73,6 +72,8 @@ class Scene:
     marks: int = 0
     hidden: int = 0
     lost: int = 0
+    rows: list[typeset.Row] = field(default_factory=list)
+    paper: tuple[int, int] = OLD_PAPER
 
 
 class Line(NamedTuple):
@@ -80,6 +81,7 @@ class Line(NamedTuple):
     style: str
     text: str
     letters: list[Id]
+    at: Sequence[int] = ()
 
 
 def name_of(item: Id) -> str:
@@ -122,18 +124,13 @@ def paragraphs(lines: Iterable[Line]) -> list[Paragraph]:
     return [Paragraph(name_of(line.start), line.style, text) for line in lines if (text := words.clean(line.text))]
 
 
-def anchors(lines: Iterable[Line], top: float, width: float) -> dict[Id, float]:
-    at = top + FIRST_LINE
-    found = {}
-    for line in lines:
-        height = LINE_HEIGHTS.get(line.style, 70.0)
-        wide = sum(32 if ord(char) > 0x2E7F else 16 for char in line.text)
-        rows = max(1, math.ceil(wide / width)) if width > 0 else 1
-        found[line.start] = at
-        for place, letter in enumerate(line.letters):
-            found[letter] = at + height * (rows * place // len(line.letters))
-        at += height * rows
-    return {**found, TOP_ANCHOR: top + FIRST_LINE, END_ANCHOR: at}
+def set_text(scene: Scene, lines: list[Line], left: float, top: float, width: float) -> dict[Id, float]:
+    if not all(math.isfinite(value) and abs(value) < FARTHEST for value in (left, top, width)):
+        raise Unreadable("the text is not on the page")
+    scene.typed = paragraphs(lines)
+    rows, places, end = typeset.typeset(lines, left, top, width)
+    scene.rows = [row for row in rows if row.text.strip()]
+    return {**places, TOP_ANCHOR: rows[0].y if rows else top, END_ANCHOR: end}
 
 
 def rubbed(stroke: Drawn) -> Iterator[tuple[int, int]]:

@@ -7,7 +7,7 @@ from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from . import words
+from . import sheets, words
 from .scene import Unreadable
 
 DOCUMENT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -181,6 +181,11 @@ class Snapshot:
         held = content.get("cPages")
         count = whole(newest(held, "original")) if isinstance(held, dict) else None
         return listed(content)[0], count if count is not None else whole(content.get("originalPageCount"))
+
+    def templates(self, name: str) -> dict[str, str]:
+        held = read_json(self.root / f"{name}.content").get("cPages")
+        entries = held.get("pages") if isinstance(held, dict) else None
+        return {one["id"]: sheets.template_of(newest(one, "template")) for one in entries or () if isinstance(one, dict) and isinstance(one.get("id"), str)}
 
     def documents(self) -> Iterator[Document | tuple[str, str]]:
         for name in self.names():

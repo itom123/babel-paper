@@ -31,7 +31,7 @@ A sending key could be stolen. Thus a document that changed over Wi-Fi is marked
 | `bridge/routes.py` | Joins the three ways |
 | `bridge/room.py` | The room for files that the library left out |
 | `bridge/originals.py` | The list of original files, and the books that are really new |
-| `notes/layers.py` | Drawable pages of annotated PDFs for the reader of the library, and the tied notes of EPUBs |
+| `notes/layers.py` | Drawable pages of annotated PDFs for the reader of the library, the tied notes of EPUBs, and the pages of notebooks |
 | `notes/tied.py` | [Ties the notes in an EPUB to their words](NOTES.md#notes-in-an-epub) |
 | `reader/originals.sh` | On the tablet: the SHA-256 of each original, made one time |
 | `reader/send-changes.sh` | On the tablet: sends changed notes, then new originals that the library asks for |

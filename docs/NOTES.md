@@ -172,7 +172,7 @@ python -m venv .venv-notes
 
 ## Credit
 
-The built-in reader follows the format as `rmscene` 0.8.0 reads it. `rmscene` is Copyright (c) 2023 Rick Lupton, MIT licence. The line heights for ink beside typed text come from `rmc` by the same author.
+The built-in reader follows the format as `rmscene` 0.8.0 reads it. `rmscene` is Copyright (c) 2023 Rick Lupton, MIT licence. The rows of typed text are [measured](#typed-text-and-the-ink-beside-it).
 
 ## New notes without the Windows app
 
@@ -201,6 +201,31 @@ The tablet makes its own pages from an EPUB, and other pages after each change o
 - The pages are right only if their number is the one that the document names (`cPages.original` or `originalPageCount`). If not, or if they are not there, highlights keep their words and ink waits. The next run tries again.
 - It needs `pypdfium2`. Without it, only highlights are tied.
 - Measured on 29 December 2026 with all 73 real books, numbers only: 3,637 of 3,641 notes find their place in the text of the original EPUB. Of 1,482 highlights, 1,469 lie on their words, 12 stand beside them, and one is not found.
+
+## Pages of a notebook
+
+`layers.sqlite3` has each page of a notebook, and each page that was put into a PDF, as format 4. Table `sheets` has one row for each of them:
+
+| Column | Meaning |
+| --- | --- |
+| `left`, `top`, `wide`, `high` | The page with all that is on it. It is never smaller than the screen it was written on |
+| `screen` | The height of this screen: 1872, 2160 or 1458 |
+| `template` | The paper: `lines`, `dots`, `grid`, `margin` or `hexagon`, and its size. Empty is blank. It follows the tablet without new ink |
+| `small` | A light drawing for an overview, about a third of the page |
+
+A notebook that goes to the bin of the tablet stays, as a book does. Give `keep` the value `notebook` too.
+
+## Typed text and the ink beside it
+
+Ink beside typed text has no place of its own. It hangs from a letter. Thus the rows of the text must stand where the tablet puts them (`notes/typeset.py`).
+
+- **Ink hangs from the baseline of the row that has its letter.** A line break belongs to the row before it. The end of the text is the place of its last letter or line break.
+- **Deleted letters stay in the file, and ink can hang from them.** They have a place, but no width.
+- The size of a row, the distance between rows, and the room above and below a paragraph are in `Look`. A heading has 63.5 units, a body text 32.5. The style `bold` has 45 in a wide text box and 37.2 in a narrow one.
+- A row ends where the letters no longer fit. `LETTERS` has the width of each letter in thousandths of the size.
+- The size of the page is in block 13 of the file.
+
+This was measured on 29 December 2026 against the small pictures that the desktop app keeps, numbers only. Without typed text, 70 pages agree with their picture (median 0.89, where 1 is equal). With typed text it was 0.02 before, because each row had 70 units, and is 0.77 now. On 7 of 73 pages the ink is still a part of a row too high or too low.
 
 ## Colours
 

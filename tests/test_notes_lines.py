@@ -95,7 +95,25 @@ class Drawing(unittest.TestCase):
         page = MadePage().text("first", "second").layer((1, 7), parent=LAYER, anchor=TOP_ANCHOR, right=-464.0).layer((1, 8), parent=LAYER, anchor=(1, 1008), right=-464.0)
         page.stroke([(0, 0)], layer=(1, 7)).stroke([(0, 0)], layer=(1, 8))
         top, second = read(page).drawn
-        self.assertEqual((top.right, top.down, second.down - top.down), (-464.0, 267.59375, 70.0))
+        self.assertEqual((top.right, top.down, second.down - top.down), (-464.0, 267.9, 69.5))
+
+    def test_ink_hangs_from_the_row_of_its_letter_and_a_line_break_belongs_to_the_row_before(self):
+        words = "word " * 40
+        page = MadePage().text((2, "Title"), words, "", "last")
+        for number, anchor in enumerate(((1, 1005), (1, 1006), (1, 1006 + 199), (1, 1206), (1, 1208), (0, 0xFFFFFFFFFFFF))):
+            page.layer((1, 700 + number), parent=LAYER, anchor=anchor).stroke([(number, 0)], layer=(1, 700 + number))
+        title, first, end, after, last, bottom = [round(one.down, 1) for one in read(page).drawn]
+        rows = [round(row.y, 1) for row in read(page).rows]
+        self.assertEqual((title, first, after), (rows[0], rows[1], end))
+        self.assertAlmostEqual(end, rows[1] + 45.6 * (len(rows) - 3), 1)
+        self.assertAlmostEqual(last, end + 139.0, 1)
+        self.assertEqual(bottom, last)
+
+    def test_letters_that_were_deleted_do_not_move_the_ink(self):
+        page = MadePage().letters([((1, 1000), (0, 0), (0, 0), 0, "one"), ((1, 1003), (1, 1002), (0, 0), 60, None), ((1, 1063), (1, 1062), (0, 0), 0, "\ntwo")])
+        page.layer((1, 7), parent=LAYER, anchor=(1, 1030)).stroke([(0, 0)], layer=(1, 7))
+        scene = read(page)
+        self.assertEqual(([row.text for row in scene.rows], scene.drawn[0].down), (["one", "two"], scene.rows[0].y))
 
     def test_an_unknown_pen_is_still_writing(self):
         self.assertEqual(len(read(MadePage().stroke([(0, 0), (1, 1)], tool=77)).drawn), 1)
