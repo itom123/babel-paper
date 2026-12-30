@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_notes_made_up import OWNER, READER, MadePage, NotesCase, old_page, writing  # noqa: E402
+from test_notes_made_up import LAYER, OWNER, READER, MadePage, NotesCase, old_page, writing  # noqa: E402
 
 from notes import NotFound, Reading, Stroke, WrongPlace, offline  # noqa: E402
 from notes.strokes import rows_of  # noqa: E402
@@ -109,6 +109,20 @@ class InkReading(NotesCase):
         self.tablet.describe(self.name, "Ink")
         self.scan()
         self.assertEqual((self.texts_of_ink("中大"), len(self.index.waiting_ink(owner=OWNER))), ([], 2))
+
+    def test_ink_that_moved_is_kept_at_its_new_place_and_read_again(self):
+        def page(first: str) -> MadePage:
+            return MadePage().text(first, "below").layer((1, 7), parent=LAYER, anchor=(0, 0xFFFFFFFFFFFF)).stroke([(0, 0), (9, 9)], layer=(1, 7))
+        name, pages = self.tablet.document("Notebook", page("short"))
+        self.scan()
+        key, digest = self.index.conn.execute("SELECT key, digest FROM inks ORDER BY key DESC").fetchone()
+        before = self.index.ink(digest, owner=OWNER).strokes[0].points[0][1]
+        self.scan(full=True)
+        self.assertIsNone(self.index.conn.execute("SELECT 1 FROM sqlite_master WHERE name='ink_moved'").fetchone())
+        self.tablet.page(name, pages[0], page("long " * 40))
+        self.scan()
+        self.assertGreater(self.index.ink(digest, owner=OWNER).strokes[0].points[0][1], before + 40)
+        self.assertEqual([row[0] for row in self.index.conn.execute("SELECT ink FROM ink_moved")], [key])
 
     def test_a_reading_without_a_source_is_refused(self):
         digest = self.index.waiting_ink(owner=OWNER)[0].digest

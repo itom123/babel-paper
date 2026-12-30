@@ -10,12 +10,13 @@ from typing import NamedTuple
 
 from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Scene, Unreadable, colour_of, drawn, name_of, on_page, paint_of, set_text
 
-NAME = "builtin 1"
+NAME = "builtin 2"
 HEADER = re.compile(rb"reMarkable \.lines file, version=(\d+) *\Z")
 HEADER_BYTES = 43
 OLD_LEFT = -702.0
 MOST_DEEP = 32
 MOST_PAPER = 10_000
+LEVEL = 2
 START: Id = (0, 0)
 ROOT: Id = (0, 1)
 AN_ID, A_BLOCK, SIZES = 15, 12, (8, 4, 1)
@@ -140,6 +141,14 @@ def in_order(items: dict[Id, tuple[Id, Id]]) -> list[Id]:
     return found
 
 
+def style_of(raw: bytes) -> str:
+    said = Cursor(raw).fields()
+    style = STYLES.get(whole(said[1]), "plain")
+    if style == "bold" and 2 in said and whole(said[2]) == LEVEL:
+        return "subheading"
+    return style
+
+
 class Tagged:
     def __init__(self, data: bytes):
         self.nodes: dict[Id, Node] = {}
@@ -201,7 +210,7 @@ class Tagged:
         for _ in range(formats.short()):
             item = formats.identity()
             formats.field()
-            styles[item] = STYLES.get(formats.field()[1][1], "plain")
+            styles[item] = style_of(formats.field()[1])
         found: list[tuple[Id, list[str], list[Id], list[int]]] = [(START, [], [], [])]
         for item in in_order(order):
             if letters[item] == "\n":

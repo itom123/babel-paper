@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from . import places, readers, sheets, tied
+from . import places, readers, sheets, tied, typeset
 from .index import NoteIndex, account
 from .scan import digest_of
 from .scene import Scene, Unreadable
@@ -27,6 +27,7 @@ SCHEMA = (
 )
 CURRENT = (
     "SELECT d.id AS document, d.kind, d.kind NOT IN ('pdf', 'epub') OR d.kind='pdf' AND g.source_page IS NULL AS is_free, "
+    "EXISTS(SELECT 1 FROM passages p WHERE p.revision=r.key AND p.is_current AND p.kind='typed') AS has_type, "
     "g.id AS page, r.id AS revision, r.digest FROM pages g JOIN documents d ON d.key=g.document JOIN revisions r ON r.key=g.revision "
     "WHERE d.owner=? AND d.state='present' AND g.number IS NOT NULL ORDER BY d.id, g.number"
 )
@@ -67,6 +68,7 @@ def opened(path: Path) -> Iterator[sqlite3.Connection]:
         if tuple(conn.execute(f"PRAGMA {name}").fetchone()[0] for name in ("application_id", "user_version")) != (APPLICATION, VERSION):
             raise places.WrongPlace("this is not a file with the layers of a tablet")
         conn.execute(sheets.TABLE)
+        conn.execute("CREATE TABLE IF NOT EXISTS rules(owner TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID")
         yield conn
 
 
@@ -121,9 +123,12 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
     current = index.conn.execute(CURRENT, (owner,)).fetchall()
     with opened(index.path.with_name(NAME)) as conn:
         there = {row[0]: row[1] for row in conn.execute("SELECT revision, format FROM layers WHERE owner=?", (owner,))}
+        typeset.learn(index.path.with_name(typeset.PAIRS_NAME))
+        rules = conn.execute("SELECT value FROM rules WHERE owner=?", (owner,)).fetchone()
+        is_older = rules is None or rules[0] != typeset.rules()
         for row in current:
             is_loose = there.get(row["revision"]) == LOOSE and any((one / f"{row['document']}.pdf").is_file() for one in renderings)
-            if there.get(row["revision"]) in forms(row) and not is_loose:
+            if there.get(row["revision"]) in forms(row) and not is_loose and not (is_older and (row["is_free"] or row["has_type"])):
                 counts["kept"] += 1
             else:
                 wanted[row["document"]].append(row)
@@ -149,7 +154,7 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
             around = Pages(order, rendering)
             for row in rows:
                 form = FREE if row["is_free"] else TIED if rendering else LOOSE if is_epub else FORMAT
-                if there.get(row["revision"]) == form:
+                if there.get(row["revision"]) == form and not (is_older and (row["is_free"] or row["has_type"])):
                     counts["kept"] += 1
                     continue
                 try:
@@ -179,5 +184,7 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
             conn.executemany("DELETE FROM sheets WHERE revision=? AND owner=?", [(one, owner) for one in gone])
             conn.execute("COMMIT")
         counts["removed"] = len(gone)
+        if not counts["waiting"]:
+            conn.execute("INSERT OR REPLACE INTO rules VALUES(?,?)", (owner, typeset.rules()))
         renew_paper(conn, owner, snapshot, [row for row in current if row["is_free"]])
     return dict(counts)

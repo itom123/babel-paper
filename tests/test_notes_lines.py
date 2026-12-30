@@ -4,13 +4,14 @@ import json
 import random
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_notes_made_up import LAYER, TOP_ANCHOR, MadePage, header, named, old_page, outer, writing  # noqa: E402
 
-from notes import lines, readers  # noqa: E402
+from notes import lines, readers, typeset  # noqa: E402
 from notes.scene import Unreadable, finished  # noqa: E402
 
 BUILTIN = readers.chosen("builtin")
@@ -108,6 +109,33 @@ class Drawing(unittest.TestCase):
         self.assertAlmostEqual(end, rows[1] + 45.6 * (len(rows) - 3), 1)
         self.assertAlmostEqual(last, end + 139.0, 1)
         self.assertEqual(bottom, last)
+
+    def test_a_row_breaks_where_the_letters_end_and_at_a_forced_break(self):
+        look = typeset.BODY
+        self.assertEqual(typeset.broken("aaa bbb ccc", look.size, typeset.length("aaa bbb") * look.size + 0.1), [(0, 8), (8, 11)])
+        self.assertEqual(typeset.broken("aaa bbb ccc", look.size, typeset.length("aaa bbb") * look.size - 0.1), [(0, 4), (4, 11)])
+        self.assertEqual(typeset.broken("one\u2028two", look.size, 900.0), [(0, 4), (4, 7)])
+        self.assertEqual(typeset.broken("abcdef", look.size, 40.0), [(0, 2), (2, 4), (4, 6)])
+        self.assertEqual(typeset.broken("纸笔书", look.size, 70.0), [(0, 2), (2, 3)])
+
+    def test_pairs_of_letters_and_even_digits_change_a_width(self):
+        self.addCleanup(typeset._pairs.clear)
+        plain = typeset.rules()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / typeset.PAIRS_NAME
+            path.write_text('{"To": -40, "bad": 3, "ab": "x"}', encoding="utf-8")
+            before = typeset.length("To")
+            typeset.learn(path)
+            self.assertAlmostEqual(typeset.length("To"), before - 0.04)
+            self.assertNotEqual(typeset.rules(), plain)
+            typeset.learn(path.with_name("absent.json"))
+        self.assertEqual((typeset.length("To"), typeset.rules()), (before, plain))
+        self.assertEqual((typeset.length("11"), typeset.length("11", True)), (0.642, 1.12))
+
+    def test_both_kinds_of_subheadings_and_numbered_lists_are_known(self):
+        self.assertEqual([lines.style_of(bytes.fromhex(raw)) for raw in ("1103", "110321023403000000", "110521033402000000", "110a", "110b", "11ff")], ["bold", "subheading", "bullet2", "number", "number2", "plain"])
+        scene = read(MadePage().text((10, "first"), (10, "second"), (11, "inside"), (10, "third"), "words", (10, "again")))
+        self.assertEqual([row.text for row in scene.rows if row.style == "label"], ["1.", "2.", "1.", "3.", "1."])
 
     def test_letters_that_were_deleted_do_not_move_the_ink(self):
         page = MadePage().letters([((1, 1000), (0, 0), (0, 0), 0, "one"), ((1, 1003), (1, 1002), (0, 0), 60, None), ((1, 1063), (1, 1062), (0, 0), 0, "\ntwo")])

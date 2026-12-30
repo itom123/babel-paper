@@ -60,6 +60,10 @@ def pack(drawn: Sequence[Drawn]) -> tuple[str, bytes]:
     return hashlib.sha256(said).hexdigest(), zlib.compress(json.dumps([shapes, shifts], separators=(",", ":")).encode())
 
 
+def places_of(held: bytes) -> list:
+    return json.loads(zlib.decompress(held))[1]
+
+
 def unpack(digest: str, held: bytes) -> Ink:
     shapes, shifts = json.loads(zlib.decompress(held))
     strokes = []

@@ -69,6 +69,7 @@ SCHEMA = (
     "CREATE TRIGGER shares_fixed BEFORE UPDATE OF revision, page, reader, title, number, shared_at ON shares "
     "BEGIN SELECT RAISE(ABORT, 'a share does not change'); END",
 )
+MOVED = "CREATE TABLE IF NOT EXISTS ink_moved(ink INTEGER PRIMARY KEY REFERENCES inks(key))"
 SEARCH = "CREATE VIRTUAL TABLE search USING fts5(words, content='', tokenize='ascii')"
 JOINED = (
     "JOIN revisions r ON r.key = p.revision JOIN pages g ON g.key = r.page JOIN documents d ON d.key = g.document "
@@ -363,6 +364,16 @@ class NoteIndex:
             "JOIN revisions r ON r.key=s.revision JOIN pages g ON g.key=s.page JOIN documents d ON d.key=g.document "
             "WHERE d.owner=? AND s.withdrawn_at IS NULL ORDER BY s.key", (account(owner),))
         return [Share(**{**dict(row), "is_newest": bool(row["is_newest"])}) for row in rows]
+
+    def keep_ink(self, owner: str, digest: str, held: bytes) -> int:
+        row = self.conn.execute("SELECT key, strokes FROM inks WHERE owner=? AND digest=?", (owner, digest)).fetchone()
+        if row is None:
+            return self.conn.execute("INSERT INTO inks(owner, digest, strokes) VALUES(?,?,?)", (owner, digest, held)).lastrowid
+        if strokes.places_of(row["strokes"]) != strokes.places_of(held):
+            self.conn.execute("UPDATE inks SET strokes=?, failures=0 WHERE key=?", (held, row["key"]))
+            self.conn.execute(MOVED)
+            self.conn.execute("INSERT OR IGNORE INTO ink_moved VALUES(?)", (row["key"],))
+        return row["key"]
 
     def waiting_ink(self, *, owner: str, document: str | None = None, limit: int = 50) -> list[Ink]:
         rows = self.conn.execute(

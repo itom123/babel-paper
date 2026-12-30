@@ -221,11 +221,15 @@ Ink beside typed text has no place of its own. It hangs from a letter. Thus the 
 
 - **Ink hangs from the baseline of the row that has its letter.** A line break belongs to the row before it. The end of the text is the place of its last letter or line break.
 - **Deleted letters stay in the file, and ink can hang from them.** They have a place, but no width.
-- The size of a row, the distance between rows, and the room above and below a paragraph are in `Look`. A heading has 63.5 units, a body text 32.5. The style `bold` has 45 in a wide text box and 37.2 in a narrow one.
-- A row ends where the letters no longer fit. `LETTERS` has the width of each letter in thousandths of the size.
+- `Look` has the size of the letters, the distance between rows, and the room above and below a paragraph. A heading has 63.5 units, a subheading 45.3, `bold` 37.2, all others 32.6. **A subheading is style 3 with a second value 2** (`110321023403000000`); style 3 alone is `bold`.
+- Styles 10 and 11 are numbered lists. The file has no numbers, so they are counted here. `U+2028` starts a new row without a new paragraph.
+- A row has 4 units less at the left and 5 at the right than its text box. On a page of the older tablet (1404 wide) it is 8.5 at the right.
+- **Where a row breaks depends on less than one unit.** Thus the width of a row counts pairs of letters, and all digits have one width, except in a heading. `LETTERS` has the width of each letter. The pairs are data of the type of reMarkable and are not in this repository. If `letter-pairs.json` is beside the index (`{"To": -40}`, in thousandths of the size), it is used. Without it, 3 of 100 long paragraphs break at another word.
 - The size of the page is in block 13 of the file.
 
-This was measured on 29 December 2026 against the small pictures that the desktop app keeps, numbers only. Without typed text, 70 pages agree with their picture (median 0.89, where 1 is equal). With typed text it was 0.02 before, because each row had 70 units, and is 0.77 now. On 7 of 73 pages the ink is still a part of a row too high or too low.
+If the rules or the pairs change (`rules()`), the pages with typed text are drawn again at the next run. If ink has a new place, `keep_ink` keeps it and puts it into `ink_moved`. The next run of the recogniser reads it again, because it reads row by row. The old guesses stay in the search, and the new ones join them, so no word that was found before is lost.
+
+This was measured on 29 and 30 December 2026 against the small pictures that the desktop app keeps, numbers only. 70 pages without typed text agree with their picture (median 0.89, where 1 is equal). The 73 pages with typed text have a median of 0.78; it was 0.02 with one height for all rows. On all 73, no other place of the text or the ink agrees better.
 
 ## Colours
 
