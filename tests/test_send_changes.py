@@ -93,6 +93,16 @@ class Sent(unittest.TestCase):
         self.assertEqual(self.asked, [f'notes/{name}/2.rm', f'notes/{name}.metadata'])
         self.assertEqual((self.fake / 'notes' / name / '2.rm').read_bytes(), b'more ink')
 
+    def test_a_picture_on_a_page_is_sent_with_it(self):
+        name, picture = self.document(), f'{uuid4()}.png'
+        folder = self.documents / name / '1'
+        folder.mkdir()
+        for file in (picture, 'other.png'):
+            (folder / file).write_bytes(b'picture')
+        self.stamp([folder / picture, folder / 'other.png'], 600)
+        self.run_script()
+        self.assertEqual(sorted(self.asked), sorted(f'notes/{name}{end}' for end in ('.content', '.metadata', '/1.rm', f'/1/{picture}')))
+
     def test_a_page_in_use_waits(self):
         self.document(age=5)
         self.assertEqual((self.run_script().returncode, self.asked), (75, []))

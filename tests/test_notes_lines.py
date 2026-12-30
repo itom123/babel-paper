@@ -83,6 +83,35 @@ class Highlights(unittest.TestCase):
             readers.read_page(BUILTIN, {"highlights": b"[1]"})
 
 
+class Pictures(unittest.TestCase):
+    FILE = "0a1b2c3d-0000-4000-8000-00000000000a.png"
+
+    def test_a_picture_has_its_file_its_corners_and_its_part(self):
+        page = MadePage().picture(self.FILE, ((10, 20), (110, 20), (110, 70), (10, 70)), (0.25, 0.0, 0.75, 1.0)).stroke([(0, 0), (1, 1)])
+        scene = read(page)
+        self.assertEqual((scene.lost, len(scene.drawn)), (0, 1))
+        self.assertEqual(scene.pictures, [(self.FILE, ((10, 20), (110, 20), (10, 70)), (0.25, 0.0, 0.75, 1.0))])
+        self.assertEqual(scene.pictures[0].bounds, (10, 20, 110, 70))
+
+    def test_a_picture_beside_text_goes_with_its_row_and_a_turned_one_keeps_its_corners(self):
+        page = MadePage().text("first", "second").layer((1, 7), parent=LAYER, anchor=(1, 1008), right=-464.0).picture(self.FILE, layer=(1, 7))
+        page.stroke([(0, 0)], layer=(1, 7)).picture(self.FILE, ((100, 0), (100, 50), (0, 50), (0, 0)))
+        beside, turned = sorted(read(page).pictures, key=lambda one: one.corners[0][0])
+        self.assertEqual(beside.corners[0], (-464.0, read(page).drawn[0].down))
+        self.assertEqual((turned.corners, turned.bounds), (((100, 0), (100, 50), (0, 0)), (0, 0, 100, 50)))
+
+    def test_a_picture_that_was_removed_or_is_on_a_hidden_layer_is_not_shown(self):
+        page = MadePage().layer((0, 12), is_visible=False).picture(self.FILE, layer=(0, 12))
+        page.blocks.append(page.placed(15, LAYER, b"", 2, gone=1))
+        scene = read(page)
+        self.assertEqual((scene.pictures, scene.hidden, scene.lost), ([], 1, 0))
+
+    def test_a_picture_without_a_known_file_is_counted_as_lost(self):
+        for page in (MadePage().picture(self.FILE, is_listed=False), MadePage().picture("../away.png"), MadePage().picture(self.FILE, part=(0.5, 0.0, 0.5, 1.0)), MadePage().picture(self.FILE, ((float("nan"), 0),) * 4)):
+            scene = read(page.stroke([(0, 0), (1, 1)]))
+            self.assertEqual((scene.pictures, scene.lost, len(scene.drawn)), ([], 1, 1))
+
+
 class Drawing(unittest.TestCase):
     def test_only_writing_that_the_tablet_shows_is_kept(self):
         page = MadePage().layer((0, 12), is_visible=False)

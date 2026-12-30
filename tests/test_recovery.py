@@ -74,6 +74,19 @@ class Recover(unittest.TestCase):
         self.assertEqual(stats['hashed'], 2)
         self.assertNotIn('reused', stats)
 
+    def test_a_picture_on_a_page_is_saved_and_comes_back(self):
+        document, page = str(uuid4()), str(uuid4())
+        folder = self.folder / document / page
+        folder.mkdir(parents=True)
+        name = f'{document}/{page}/{uuid4()}.jpg'
+        (self.folder / name).write_bytes(b'picture')
+        (folder / 'other.jpg').write_bytes(b'not needed')
+        self.assertEqual(self.scan()['checked'], 2)
+        (self.folder / name).unlink()
+        self.assertEqual(self.scan()['checked'], 1)
+        restore(self.target, name, self.base / 'back')
+        self.assertEqual((self.base / 'back').read_bytes(), b'picture')
+
     def test_ignore_unrelated_files_and_do_not_store_books_by_default(self):
         for ext in ('.local', '.pdf', '.epub', '.db', '.png'):
             (self.folder / (str(uuid4()) + ext)).write_bytes(b'not needed')

@@ -97,12 +97,12 @@ def with_upstream(data: bytes, hidden_layers: frozenset[int]) -> Scene:
 
 def least_lost(data: bytes, hidden_layers: frozenset[int]) -> Scene:
     try:
-        one = with_upstream(data, hidden_layers)
+        one = lines.read(data, hidden_layers)
     except Unreadable:
-        return lines.read(data, hidden_layers)
+        return with_upstream(data, hidden_layers)
     if one.lost and one.format == "6":
         with contextlib.suppress(Unreadable):
-            other = lines.read(data, hidden_layers)
+            other = with_upstream(data, hidden_layers)
             return other if other.lost < one.lost else one
     return one
 
@@ -115,7 +115,7 @@ def chosen(choice: str = "auto") -> Reader:
         raise ValueError("rmscene is not installed")
     if choice == "builtin" or found is None:
         return Reader(lines.NAME, lines.read)
-    return Reader(f"rmscene {found}", with_upstream) if choice == "rmscene" else Reader(f"rmscene {found} + {lines.NAME}", least_lost)
+    return Reader(f"rmscene {found}", with_upstream) if choice == "rmscene" else Reader(f"{lines.NAME} + rmscene {found}", least_lost)
 
 
 def scene_of(reader: Reader, parts: dict[str, bytes]) -> Scene:

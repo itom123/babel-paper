@@ -75,6 +75,45 @@ class Collected(unittest.TestCase):
         self.assertEqual(self.collect()['documents'], 1)
         self.assertEqual((self.held()[f'{name}/1.rm'], self.held()[f'{name}/2.rm']), (b'newest', b'second'))
 
+    def hang(self, name, root=None, data=b'picture'):
+        path = (root or self.device) / name / '1' / f'{uuid4()}.png'
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(data)
+        return path.relative_to(root or self.device).as_posix()
+
+    def test_a_picture_on_a_page_comes_too_also_when_the_page_is_known(self):
+        name = self.document()
+        first = self.hang(name)
+        self.assertEqual(self.collect(), {'documents': 1, 'files': 3, 'pictures': 1})
+        second = self.hang(name)
+        self.assertEqual(self.collect(), {'documents': 0, 'files': 0, 'pictures': 1})
+        self.assertEqual(self.collect(), {'documents': 0, 'files': 0})
+        self.assertLessEqual({first, second}, self.held().keys())
+        (self.device / first).unlink()
+        self.collect()
+        self.assertIn(first, self.held())
+
+    def test_the_cable_puts_a_forged_picture_right(self):
+        name = self.document()
+        there = self.hang(name)
+        self.collect()
+        (self.mirror / there).write_bytes(b'forged')
+        self.collect()
+        self.assertEqual(self.held()[there], b'forged')
+        collect(Tablet(self.run_there), self.mirror, is_first_voice=True, unsure={name})
+        self.assertEqual(self.held()[there], b'picture')
+
+    def test_a_picture_of_an_unknown_document_and_other_files_beside_it_stay_away(self):
+        stranger = str(uuid4())
+        (self.device / stranger).mkdir()
+        self.hang(stranger)
+        name = self.document()
+        folder = self.device / name / '1'
+        folder.mkdir()
+        (folder / 'notes.png').write_bytes(b'x')
+        (folder / f'{uuid4()}.svg').write_bytes(b'x')
+        self.assertEqual(self.collect(), {'documents': 1, 'files': 3})
+
     def test_an_empty_or_reset_tablet_removes_nothing(self):
         self.document()
         self.collect()

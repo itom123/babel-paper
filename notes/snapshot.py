@@ -12,6 +12,7 @@ from .scene import Unreadable
 
 DOCUMENT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 PAGE = re.compile(DOCUMENT.pattern + r"|\d{1,5}")
+HEADS = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
 MOST_BYTES = 64 * 1024 * 1024
 MOST_TITLE = 300
 MOST_NUMBER = 2**53
@@ -186,6 +187,13 @@ class Snapshot:
         held = read_json(self.root / f"{name}.content").get("cPages")
         entries = held.get("pages") if isinstance(held, dict) else None
         return {one["id"]: sheets.template_of(newest(one, "template")) for one in entries or () if isinstance(one, dict) and isinstance(one.get("id"), str)}
+
+    def picture(self, name: str, page: str, picture: str) -> bytes | None:
+        found = files(self.root / name / page).get(picture)
+        if not found:
+            return None
+        data = found.read()
+        return data if data.startswith(HEADS[found.path.suffix]) else None
 
     def documents(self) -> Iterator[Document | tuple[str, str]]:
         for name in self.names():

@@ -5,15 +5,17 @@ import io
 import logging
 import os
 import random
+import struct
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_notes_made_up import LAYER, OWNER, TOP_ANCHOR, MadePage, NotesCase, old_page, writing  # noqa: E402
+from test_notes_made_up import LAYER, OWNER, TOP_ANCHOR, MadePage, NotesCase, inner, old_page, outer, writing  # noqa: E402
 
 from notes import lines, readers  # noqa: E402
-from notes.scene import finished  # noqa: E402
+from notes.scene import Scene, Unreadable, finished  # noqa: E402
 
 HAS_RMSCENE = importlib.util.find_spec("rmscene") is not None
 PAGES = os.environ.get("BABEL_NOTES_PAGES", "")
@@ -72,8 +74,19 @@ class WithRmscene(NotesCase):
         page = MadePage().stroke([(0, 0), (1, 1)], tool=77).stroke([(2, 2), (3, 3)]).data()
         self.assertEqual(readers.upstream(page).lost, 1)
         self.assertEqual((readers.chosen("auto").read(page, frozenset()).reader, readers.chosen("auto").read(page, frozenset()).lost), (lines.NAME, 0))
-        whole = MadePage().text("a").data()
-        self.assertTrue(readers.chosen("auto").read(whole, frozenset()).reader.startswith("rmscene "))
+        damaged = MadePage().text("a").data()
+        with mock.patch.object(lines, "read", return_value=Scene("6", lines.NAME, lost=2)):
+            self.assertTrue(readers.chosen("auto").read(damaged, frozenset()).reader.startswith("rmscene "))
+        with mock.patch.object(lines, "read", side_effect=Unreadable("stopped")):
+            self.assertTrue(readers.chosen("auto").read(damaged, frozenset()).reader.startswith("rmscene "))
+
+    def test_our_own_reader_comes_first_because_only_it_knows_the_paper_and_all_styles(self):
+        page = MadePage().text((2, "Title"), "words").data()
+        paper = outer(13, inner(5, struct.pack("<II", 1620, 2160)))
+        scene = readers.chosen("auto").read(page + paper, frozenset())
+        self.assertEqual((scene.reader, scene.paper), (lines.NAME, (1620, 2160)))
+
+    def test_older_files_need_no_choice(self):
         self.assertEqual(readers.chosen("rmscene").read(old_page(writing("中")), frozenset()).reader, lines.NAME)
 
     def test_a_part_that_rmscene_drops_is_reported(self):
