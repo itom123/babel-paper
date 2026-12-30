@@ -364,6 +364,16 @@ class NoteIndex:
             "WHERE d.owner=? AND s.withdrawn_at IS NULL ORDER BY s.key", (account(owner),))
         return [Share(**{**dict(row), "is_newest": bool(row["is_newest"])}) for row in rows]
 
+    def keep_ink(self, owner: str, digest: str, held: bytes) -> int:
+        row = self.conn.execute("SELECT key, strokes FROM inks WHERE owner=? AND digest=?", (owner, digest)).fetchone()
+        if row is None:
+            return self.conn.execute("INSERT INTO inks(owner, digest, strokes) VALUES(?,?,?)", (owner, digest, held)).lastrowid
+        if strokes.places_of(row["strokes"]) != strokes.places_of(held):
+            self.conn.execute("UPDATE inks SET strokes=?, failures=0 WHERE key=?", (held, row["key"]))
+            if self.conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ink_candidates'").fetchone():
+                self.conn.execute("UPDATE ink_candidates SET status='moved' WHERE ink=?", (row["key"],))
+        return row["key"]
+
     def waiting_ink(self, *, owner: str, document: str | None = None, limit: int = 50) -> list[Ink]:
         rows = self.conn.execute(
             "SELECT i.digest, i.strokes FROM inks i JOIN revisions r ON r.ink=i.key JOIN pages g ON g.revision=r.key JOIN documents d ON d.key=g.document "

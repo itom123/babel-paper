@@ -8,7 +8,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from . import places, readers, strokes
+from . import places, readers, strokes, typeset
 from .index import NoteIndex, Passage, account, now, stable
 from .readers import Reader
 from .scene import Scene, Unreadable
@@ -135,8 +135,7 @@ class Scan:
             reason = "some parts of the page cannot be read" if scene.lost else ""
             if scene.drawn:
                 ink_digest, held = strokes.pack(scene.drawn)
-                self.conn.execute("INSERT INTO inks(owner, digest, strokes) VALUES(?,?,?) ON CONFLICT DO NOTHING", (self.owner, ink_digest, held))
-                ink = self.conn.execute("SELECT key FROM inks WHERE owner=? AND digest=?", (self.owner, ink_digest)).fetchone()["key"]
+                ink = self.index.keep_ink(self.owner, ink_digest, held)
         if row and state == "pending" and row["state"] != "pending":
             self.conn.execute("UPDATE revisions SET tried=? WHERE key=?", (self.reader.name, row["key"]))
             return row["key"], row["state"]
@@ -178,6 +177,7 @@ def scan(
         raise ValueError("the tablet needs a name")
     if index.path.is_relative_to(root):
         raise places.WrongPlace("the index must be apart from the snapshot of the tablet")
+    typeset.learn(index.path.with_name(typeset.PAIRS_NAME))
     snapshot = Snapshot(root, keep)
     work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure, keep)
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]

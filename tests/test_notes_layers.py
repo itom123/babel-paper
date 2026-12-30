@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_notes_made_up import OWNER, STRANGER, MadePage, NotesCase, old_page  # noqa: E402
 
-from notes import layers, places, readers, scene, sheets  # noqa: E402
+from notes import layers, places, readers, scene, sheets, typeset  # noqa: E402
 from notes.index import NoteIndex  # noqa: E402
 
 BUILTIN = readers.chosen("builtin")
@@ -121,6 +121,17 @@ class Kept(NotesCase):
         self.tablet.describe(name, "Notebook", parent="trash")
         self.scan(keep=layers.KEPT)
         self.assertEqual((self.renew()["removed"], len(self.sheets())), (0, 1))
+
+    def test_new_rules_for_the_rows_draw_the_pages_of_notebooks_again(self):
+        self.addCleanup(typeset._pairs.clear)
+        self.tablet.document("Notebook", MadePage().text("To write"))
+        self.tablet.document("Book", MadePage().write("中"), MadePage().text("To"), kind="pdf")
+        self.scan()
+        self.assertEqual((self.renew()["made"], self.renew()["made"]), (3, 0))
+        self.path.with_name(typeset.PAIRS_NAME).write_text('{"To": -100}', encoding="utf-8")
+        before = self.sheets()[0]["small"]["rows"][0][5]
+        self.assertEqual((self.renew()["made"], self.renew()["made"]), (2, 0))
+        self.assertAlmostEqual(self.sheets()[0]["small"]["rows"][0][5], before - 3.3, 1)
 
     def test_the_names_of_the_paper_are_short_and_unknown_paper_is_blank(self):
         names = ("Blank", "P Dots S", "P Lines small", "P Grid medium", "P Margin small", "P Hexagon small", "29b7a561-edbb-48fb-b506-36bc19038e18:p", None)

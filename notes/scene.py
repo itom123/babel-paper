@@ -19,7 +19,7 @@ MOST_CELLS, MOST_STEPS = 1_500_000, 9_000_000
 TOP_ANCHOR = (0, 0xFFFFFFFFFFFE)
 END_ANCHOR = (0, 0xFFFFFFFFFFFF)
 OLD_PAPER = (1404, 1872)
-STYLES = {0: "plain", 1: "plain", 2: "heading", 3: "bold", 4: "bullet", 5: "bullet2", 6: "checkbox", 7: "checked"}
+STYLES = {0: "plain", 1: "plain", 2: "heading", 3: "bold", 4: "bullet", 5: "bullet2", 6: "checkbox", 7: "checked", 10: "number", 11: "number2"}
 COLOURS = {
     0: "black", 1: "grey", 2: "white", 3: "yellow", 4: "green", 5: "pink", 6: "blue", 7: "red", 8: "grey",
     9: "highlight", 10: "green", 11: "cyan", 12: "magenta", 13: "yellow", 14: "blue", 15: "orange", 16: "grey",
@@ -128,7 +128,7 @@ def set_text(scene: Scene, lines: list[Line], left: float, top: float, width: fl
     if not all(math.isfinite(value) and abs(value) < FARTHEST for value in (left, top, width)):
         raise Unreadable("the text is not on the page")
     scene.typed = paragraphs(lines)
-    rows, places, end = typeset.typeset(lines, left, top, width)
+    rows, places, end = typeset.typeset(lines, left, top, width, scene.paper[0])
     scene.rows = [row for row in rows if row.text.strip()]
     return {**places, TOP_ANCHOR: rows[0].y if rows else top, END_ANCHOR: end}
 

@@ -16,7 +16,7 @@ MARKER = re.compile(r"^<!-- babel-page(?:-end)?\b", re.M)
 NAMED = re.compile(r"(?m)^babel-note:\s*[\"']?([0-9a-f-]{36})")
 MOST_NAME = 100
 RESERVED = re.compile(r"(?i)(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)")
-LISTS = {"bullet": "- ", "bullet2": "    - ", "checkbox": "- [ ] ", "checked": "- [x] "}
+LISTS = {"bullet": "- ", "bullet2": "    - ", "checkbox": "- [ ] ", "checked": "- [x] ", "number": "1. ", "number2": "    1. "}
 
 
 class Written(NamedTuple):
@@ -47,7 +47,7 @@ def shown(number: int | None, notes: list[Hit]) -> str:
             text = "\n".join([f"> [!note] {title}", *(f"> {line}" for line in text.split("\n"))])
         elif is_list:
             text = LISTS[note.style] + text
-        elif note.style in ("heading", "bold"):
+        elif note.style in ("heading", "subheading", "bold"):
             text = f"### {text}" if note.style == "heading" else f"**{text}**"
         said += ("\n" if is_list and was_list else "\n\n") + text
         was_list = is_list
