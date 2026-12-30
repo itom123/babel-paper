@@ -115,16 +115,14 @@ class InkReading(NotesCase):
             return MadePage().text(first, "below").layer((1, 7), parent=LAYER, anchor=(0, 0xFFFFFFFFFFFF)).stroke([(0, 0), (9, 9)], layer=(1, 7))
         name, pages = self.tablet.document("Notebook", page("short"))
         self.scan()
-        self.index.conn.execute("CREATE TABLE ink_candidates(ink INTEGER, language TEXT, text TEXT, folded TEXT, status TEXT, PRIMARY KEY(ink, language))")
         key, digest = self.index.conn.execute("SELECT key, digest FROM inks ORDER BY key DESC").fetchone()
-        self.index.conn.execute("INSERT INTO ink_candidates VALUES(?,'en','guess','guess','candidate')", (key,))
         before = self.index.ink(digest, owner=OWNER).strokes[0].points[0][1]
         self.scan(full=True)
-        self.assertEqual(self.index.conn.execute("SELECT status FROM ink_candidates").fetchone()[0], "candidate")
+        self.assertIsNone(self.index.conn.execute("SELECT 1 FROM sqlite_master WHERE name='ink_moved'").fetchone())
         self.tablet.page(name, pages[0], page("long " * 40))
         self.scan()
         self.assertGreater(self.index.ink(digest, owner=OWNER).strokes[0].points[0][1], before + 40)
-        self.assertEqual(self.index.conn.execute("SELECT status FROM ink_candidates").fetchall()[0][0], "moved")
+        self.assertEqual([row[0] for row in self.index.conn.execute("SELECT ink FROM ink_moved")], [key])
 
     def test_a_reading_without_a_source_is_refused(self):
         digest = self.index.waiting_ink(owner=OWNER)[0].digest

@@ -227,7 +227,7 @@ Ink beside typed text has no place of its own. It hangs from a letter. Thus the 
 - **Where a row breaks depends on less than one unit.** Thus the width of a row counts pairs of letters, and all digits have one width, except in a heading. `LETTERS` has the width of each letter. The pairs are data of the type of reMarkable and are not in this repository. If `letter-pairs.json` is beside the index (`{"To": -40}`, in thousandths of the size), it is used. Without it, 3 of 100 long paragraphs break at another word.
 - The size of the page is in block 13 of the file.
 
-If the rules or the pairs change (`rules()`), the pages with typed text are drawn again at the next run. If ink has a new place, `keep_ink` keeps it and gives its guesses the state `moved`: the next run of the recogniser reads it again, because it reads row by row.
+If the rules or the pairs change (`rules()`), the pages with typed text are drawn again at the next run. If ink has a new place, `keep_ink` keeps it and puts it into `ink_moved`. The next run of the recogniser reads it again, because it reads row by row. The old guesses stay in the search, and the new ones join them, so no word that was found before is lost.
 
 This was measured on 29 and 30 December 2026 against the small pictures that the desktop app keeps, numbers only. 70 pages without typed text agree with their picture (median 0.89, where 1 is equal). The 73 pages with typed text have a median of 0.78; it was 0.02 with one height for all rows. On all 73, no other place of the text or the ink agrees better.
 
