@@ -99,7 +99,6 @@ class Batch(unittest.TestCase):
                 process(self.index, '7', languages=['ko'], recognise=lambda rows: [{'ko': '첫 줄'}, {}])
         self.assertEqual(tuple(self.index.conn.execute('SELECT text, status FROM ink_candidates').fetchone()), ('첫 줄', 'candidate'))
 
-    @unittest.skipUnless(os.environ.get('PAPER_INK_TEST') == '1', 'Requires native recognition')
     def test_a_page_that_moved_is_read_again_and_keeps_what_was_read_before(self):
         said = lambda: [tuple(row) for row in self.index.conn.execute('SELECT language, text, status FROM ink_candidates ORDER BY language')]
         process(self.index, '7', languages=['ko', 'en'], recognise=lambda rows: [{'ko': '하나', 'en': 'one'}])
@@ -112,6 +111,7 @@ class Batch(unittest.TestCase):
         self.assertEqual(said(), [('en', 'two\none', 'candidate'), ('ko', '둘\n하나', 'candidate')])
         self.assertEqual(process(self.index, '7', languages=['ko', 'en'], recognise=self.fail), 0)
 
+    @unittest.skipUnless(os.environ.get('PAPER_INK_TEST') == '1', 'Requires native recognition')
     def test_windows_batch(self):
         self.assertEqual(process(self.index, '7', languages=['zh-Hans', 'ko', 'ja'], recognise=read_lines), 1)
         answers = self.index.conn.execute('SELECT text FROM ink_candidates').fetchall()
