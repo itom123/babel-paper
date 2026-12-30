@@ -270,6 +270,16 @@ class Sent(unittest.TestCase):
         tool.chmod(0o755)
         self.assertEqual((self.run_script('originals.sh').stdout, len(first.split())), (first, 5))
 
+    def test_only_originals_are_listed(self):
+        book, novel = self.document(data=b'%PDF one %%EOF'), self.document(kind='epub', data=b'made up PK\x05\x06 end')
+        rendering, lost = self.documents / f'{novel}.pdf', self.document(kind='epub')
+        for path in (rendering, self.documents / f'{lost}.pdf'):
+            path.write_bytes(b'%PDF made by the tablet %%EOF')
+            self.stamp([path], 600)
+        self.document(data=b'%PDF in the bin %%EOF', parent='trash')
+        said = [line.split()[:2] for line in self.run_script('originals.sh').stdout.splitlines()]
+        self.assertEqual(sorted(said), sorted([[book, 'pdf'], [novel, 'epub']]))
+
     def test_the_tablet_only_reads_its_documents(self):
         self.document(data=b'%PDF one %%EOF')
         before = {path: path.stat().st_mtime_ns for path in self.documents.rglob('*')}

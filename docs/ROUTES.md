@@ -35,6 +35,15 @@ To be safe, a list takes nothing away if it knows none of our documents (a table
 
 A picture lies in `<document>/<page>/`. Its name belongs to one picture and never changes. Thus a picture that is missing comes from any of the three ways, also if the page itself is known already. It goes to the recovery store too, and it stays when the tablet removes it. Over Wi-Fi this needs the `send-changes.sh` of 30 December 2026 on the tablet.
 
+## What it costs the battery
+
+Measured on a Paper Pro on 29 and 30 December 2026 (`current_now` of the fuel gauge, and the battery level that the kernel writes at each sleep):
+
+- Asleep, the tablet uses 0.39% in an hour. Nothing of ours runs or wakes it: in 11 hours of one night there was no run.
+- Awake and at rest it uses 97 to 103 mA. While our script looks for changes without a pause, it uses 115 mA. One look takes about one second of the processor.
+- In 16 hours our scripts used 30 seconds of the processor, the interface of the tablet 166.
+- The list of originals took 6 seconds each time, because it read each description. It asks only about new files now and takes 1.2 seconds, with the same result for 1,664 books.
+
 ## What comes over Wi-Fi is checked again
 
 A sending key could be stolen. Thus a document that changed over Wi-Fi is marked, and the next USB connection compares it with the tablet. The tablet wins, also in the search index. One thing stays open: a document that never was on the tablet stays in the private index until the owner cancels the key and removes it.
