@@ -22,6 +22,7 @@ openssl base64 -d -A -in "$file" -out "$FAKE/body"; file="$FAKE/body"
 [ -f "$FAKE/fail" ] && grep -q "$(cat "$FAKE/fail")" <<< "$path" && exit 1
 case "$path" in
   notes/*) mkdir -p "$FAKE/$(dirname "$path")"; cp "$file" "$FAKE/$path"; echo ok;;
+  documents) cp "$file" "$FAKE/documents"; echo ok;;
   originals) cp "$file" "$FAKE/originals"; cat "$FAKE/wants" 2>/dev/null; exit 0;;
   books/*|renderings/*) IFS=/ read -r way name _ size at <<< "$path"; mkdir -p "$FAKE/$way"; book="$FAKE/$way/$name"; touch "$book"
     [ "$at" = ask ] || { [ "$(stat -c %s "$book")" = "$at" ] && cat "$file" >> "$book" || exit 1; }
@@ -76,7 +77,8 @@ class Sent(unittest.TestCase):
             (self.fake / path).unlink(missing_ok=True)
         done = subprocess.run(['bash', str(self.place / name)], capture_output=True, text=True, timeout=60, env={
             **os.environ, 'PATH': f"{self.home / 'bin'}:{os.environ['PATH']}", 'FAKE': str(self.fake), 'BABEL_PLACE': str(self.place), 'BABEL_DOCUMENTS': str(self.documents), 'BABEL_PARTS': '1', **more})
-        self.asked = (self.fake / 'asked').read_text().splitlines() if (self.fake / 'asked').exists() else []
+        every = (self.fake / 'asked').read_text().splitlines() if (self.fake / 'asked').exists() else []
+        self.asked, self.lists = [one for one in every if one != 'documents'], every.count('documents')
         return done
 
     def test_only_changes_are_sent_and_the_description_comes_last(self):
@@ -92,6 +94,22 @@ class Sent(unittest.TestCase):
         self.run_script()
         self.assertEqual(self.asked, [f'notes/{name}/2.rm', f'notes/{name}.metadata'])
         self.assertEqual((self.fake / 'notes' / name / '2.rm').read_bytes(), b'more ink')
+
+    def test_the_list_of_documents_is_sent_when_one_comes_or_goes(self):
+        first, second = sorted((self.document(), self.document()))
+        self.run_script()
+        self.assertEqual((self.lists, (self.fake / 'documents').read_text()), (1, f'{first}\n{second}\n'))
+        self.run_script()
+        self.assertEqual(self.lists, 0)
+        for path in (self.documents / f'{second}.metadata', self.documents / f'{second}.content'):
+            path.unlink()
+        shutil.rmtree(self.documents / second)
+        (self.fake / 'fail').write_text('documents')
+        self.run_script()
+        self.assertEqual((self.fake / 'documents').read_text(), f'{first}\n{second}\n')
+        (self.fake / 'fail').unlink()
+        self.run_script()
+        self.assertEqual((self.lists, (self.fake / 'documents').read_text()), (1, f'{first}\n'))
 
     def test_a_picture_on_a_page_is_sent_with_it(self):
         name, picture = self.document(), f'{uuid4()}.png'

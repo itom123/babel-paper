@@ -11,7 +11,7 @@ from pathlib import Path
 from notes import places
 
 from . import originals
-from .collect import UUID, Local, Tablet, collect, is_wanted, known
+from .collect import UUID, Local, Tablet, collect, drop_gone, is_wanted, known
 from .identity import ask_library, bootstrap_owner
 
 ORIGINALS = "/bin/bash /home/root/babel-library/originals.sh"
@@ -33,19 +33,29 @@ class Routes:
 
     def notes(self, run: Callable[[str, bytes], bytes] | None) -> dict[str, dict[str, int]]:
         unsure, settled = self.read_unsure()
-        before = set(unsure), set(settled)
+        before, gone = (set(unsure), set(settled)), set()
         said = {"windows": collect(Local(self.windows), self.mirror, unsure=unsure)}
         try:
             if (self.inbox / "notes").is_dir():
                 said["wifi"] = collect(Local(self.inbox / "notes"), self.mirror, is_tablet=True, unsure=unsure)
+            if dropped := self.follow_list():
+                gone |= dropped
+                said.setdefault("wifi", {})["gone"] = len(dropped)
             if run:
-                said["usb"] = collect(Tablet(run), self.mirror, is_first_voice=True, unsure=unsure, settled=settled)
+                said["usb"] = collect(Tablet(run), self.mirror, is_first_voice=True, unsure=unsure, settled=settled, gone=gone)
         finally:
-            for document in settled - before[1]:
+            for document in (settled - before[1]) | gone:
                 self.drop_notes(document)
             if (unsure, settled) != before:
                 self.write_unsure(unsure, settled)
         return said
+
+    def follow_list(self) -> set[str]:
+        listing = self.inbox / "documents.txt"
+        if not listing.is_file():
+            return set()
+        there = {line for line in listing.read_text(encoding="ascii", errors="replace").split() if re.fullmatch(UUID, line)}
+        return drop_gone(self.mirror, there, listing.stat().st_mtime_ns)
 
     def drop_notes(self, document: str) -> None:
         for path in self.sent_of(document):

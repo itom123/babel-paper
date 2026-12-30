@@ -7,7 +7,7 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Callable, Iterable, Iterator
+from typing import Callable, Collection, Iterable, Iterator
 
 UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 PAGE = rf'(?:{UUID}|\d{{1,5}})'
@@ -20,6 +20,7 @@ MOST_BYTES = 64 * 1024 * 1024
 AT_ONCE = 2000
 DOCUMENTS_AT_ONCE = 50
 PICTURES_AT_ONCE = 20
+FEW = 3
 DAY_MS = 24 * 3600 * 1000
 
 
@@ -93,11 +94,40 @@ def put(path: Path, data: bytes, changed: int) -> bool:
     return True
 
 
+def is_notebook(path: Path) -> bool:
+    try:
+        said = json.loads(path.with_suffix('.content').read_bytes())
+        return isinstance(said, dict) and said.get('fileType') in ('notebook', '', None)
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
+def drop_gone(mirror: Path, there: Collection[str], listed_ns: float = float('inf')) -> set[str]:
+    live, known_there = {}, False
+    for path in mirror.glob('*.metadata'):
+        try:
+            said = json.loads(path.read_bytes())
+            changed = path.stat().st_mtime_ns
+        except (OSError, ValueError, RecursionError):
+            continue
+        if not isinstance(said, dict) or said.get('type') != 'DocumentType':
+            continue
+        known_there |= path.stem in there
+        if not said.get('deleted') and said.get('parent') != 'trash' and is_notebook(path):
+            live[path] = said, changed
+    gone = {path: held for path, held in live.items() if path.stem not in there and held[1] < listed_ns}
+    if not known_there or len(gone) > max(FEW, len(live) // 2):
+        return set()
+    for path, (said, changed) in gone.items():
+        put(path, json.dumps({**said, 'deleted': True}, ensure_ascii=False).encode(), changed)
+    return {path.stem for path in gone}
+
+
 def last(name: str) -> int:
     return 2 if name.endswith('.metadata') else 1 if name.endswith('.content') else 0
 
 
-def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None, settled: set[str] | None = None) -> dict[str, int]:
+def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None, settled: set[str] | None = None, gone: set[str] | None = None) -> dict[str, int]:
     is_tablet, unsure, settled = is_tablet or is_first_voice, set() if unsure is None else unsure, set() if settled is None else settled
     mirror.mkdir(parents=True, exist_ok=True, mode=0o700)
     doubted = set(unsure) if is_first_voice else set()
@@ -144,4 +174,8 @@ def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool 
     for start in range(0, len(missing), PICTURES_AT_ONCE):
         for name, data, changed in source.read(missing[start:start + PICTURES_AT_ONCE]):
             counts['pictures'] += put(mirror / name, data, changed)
+    if is_first_voice and (dropped := drop_gone(mirror, parts.keys())):
+        counts['gone'] = len(dropped)
+        if gone is not None:
+            gone |= dropped
     return dict(counts)

@@ -75,6 +75,11 @@ for document in $(cut -c1-36 "$work/new" | sort -u); do
   [ -f "$document.epub" ] && [ -f "$document.pdf" ] && ls "$document"/*.rm > /dev/null 2>&1 && echo "$document.pdf" >> "$place/renderings.wanted"
 done
 
+find . -maxdepth 1 -type f -name '*.metadata' | sed -n -E "s|^\./($id)\.metadata\$|\1|p" | sort > "$work/documents"
+if [ -s "$work/documents" ] && ! cmp -s "$work/documents" "$place/documents.sent"; then
+  [ "$(post documents "$work/documents")" = ok ] && mv "$work/documents" "$place/documents.sent"
+fi
+
 while [ -s "$place/renderings.wanted" ]; do
   read -r name < "$place/renderings.wanted"
   row=$(stat -c '%n %s %Y' "$name" 2>/dev/null)
