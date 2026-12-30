@@ -17,7 +17,7 @@ New books and notes can come over three ways. They all end in the same place, so
 5. **A newer page wins, on each way.** `lastModified` decides. An older copy never replaces a newer one.
 6. **Only originals are books.** For an EPUB this is the EPUB, never the PDF that the tablet makes from it.
 7. **Nothing is deleted on the other side.** Only our own waiting folders are cleaned, after the library has decided about the book.
-8. **The library remembers.** A book that goes to the trash of the tablet, or disappears from it, stays in the library with all its notes, and the notes stay in the reader and in the search. If the same file comes back as a new document, it finds them again. This is for books (`keep` in `notes/scan.py`, `is_kept` in `bridge/identity.py`). A notebook in the trash leaves the search, because it is not a book; its last copy stays in the recovery store. Tested on a private copy of the real data: all 446 books with notes were deleted, and all 4,973 pages stayed.
+8. **The library remembers.** A book that goes to the trash of the tablet, or disappears from it, stays in the library with all its notes, and the notes stay in the reader and in the search. If the same file comes back as a new document, it finds them again. The same is true for a notebook since 30 December 2026. `keep` in `notes/scan.py` names the kinds that stay, and `is_kept` in `bridge/identity.py` does the same for the files. Tested on a private copy of the real data: all 446 books with notes were deleted, and all 4,973 pages stayed.
 9. **What the library cannot identify goes to a room of its own.** `bridge/room.py` copies each file that the intake left out to the folder `0 New, not judged yet` of the room, with its reason, one time. The room is a normal folder outside the library: nothing in it is in the database, in the search or on the page. A file that the owner deletes there does not come back.
 
 ## What comes over Wi-Fi is checked again
@@ -31,7 +31,7 @@ A sending key could be stolen. Thus a document that changed over Wi-Fi is marked
 | `bridge/routes.py` | Joins the three ways |
 | `bridge/room.py` | The room for files that the library left out |
 | `bridge/originals.py` | The list of original files, and the books that are really new |
-| `notes/layers.py` | Drawable pages of annotated PDFs for the reader of the library, and the tied notes of EPUBs |
+| `notes/layers.py` | Drawable pages of annotated PDFs for the reader of the library, the tied notes of EPUBs, and the pages of notebooks |
 | `notes/tied.py` | [Ties the notes in an EPUB to their words](NOTES.md#notes-in-an-epub) |
 | `reader/originals.sh` | On the tablet: the SHA-256 of each original, made one time |
 | `reader/send-changes.sh` | On the tablet: sends changed notes, then new originals that the library asks for |

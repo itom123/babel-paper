@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_notes_made_up import OWNER, STRANGER, MadePage, NotesCase, old_page  # noqa: E402
 
-from notes import layers, places, readers, scene  # noqa: E402
+from notes import layers, places, readers, scene, sheets  # noqa: E402
 from notes.index import NoteIndex  # noqa: E402
 
 BUILTIN = readers.chosen("builtin")
@@ -60,9 +60,8 @@ class Kept(NotesCase):
         finally:
             conn.close()
 
-    def test_only_pages_of_a_pdf_are_kept_and_only_their_present_version(self):
+    def test_pages_are_kept_in_their_present_version_only(self):
         name, pages = self.tablet.document("Book", MadePage().write("中"), MadePage().highlight("words"), kind="pdf")
-        self.tablet.document("Notebook", MadePage().write("大"))
         self.scan()
         self.assertEqual(self.renew(), {"kept": 0, "made": 2, "waiting": 0, "removed": 0})
         self.assertEqual(self.renew(), {"kept": 2, "made": 0, "waiting": 0, "removed": 0})
@@ -72,6 +71,60 @@ class Kept(NotesCase):
         self.scan()
         self.assertEqual(self.renew(), {"kept": 1, "made": 1, "waiting": 0, "removed": 1})
         self.assertEqual(len(before.keys() & self.held().keys()), 1)
+
+    def sheets(self) -> list[dict]:
+        conn = sqlite3.connect(self.path.with_name(layers.NAME))
+        conn.row_factory = sqlite3.Row
+        try:
+            return [{**dict(row), "small": json.loads(zlib.decompress(row["small"]))} for row in conn.execute("SELECT * FROM sheets ORDER BY high")]
+        finally:
+            conn.close()
+
+    def test_a_notebook_is_kept_with_the_size_of_each_page_and_a_light_drawing(self):
+        long = MadePage().text("typed").stroke([(-900.0, 100.0), (-899.0, 100.0), (0.0, 5000.0)])
+        self.tablet.document("Notebook", MadePage().write("大"), long)
+        self.scan()
+        self.assertEqual(self.renew()["made"], 2)
+        plain, tall = self.sheets()
+        self.assertEqual([plain[name] for name in ("left", "top", "wide", "high", "screen")], [-702.0, 0.0, 1404.0, 1872.0, 1872.0])
+        self.assertEqual((tall["left"], round(tall["left"] + tall["wide"]), round(tall["high"])), (-926.0, 702, 5092))
+        self.assertEqual(tall["small"]["strokes"][0][3], [-900, 100, 900, 4900])
+        self.assertEqual([row[4] for row in tall["small"]["rows"]], ["typed"])
+        self.assertEqual([row[4] for one in self.held().values() for row in one["rows"]], ["typed"])
+
+    def test_the_paper_of_a_page_follows_the_tablet_without_new_ink(self):
+        name, pages = self.tablet.document("Notebook", MadePage().write("大"))
+        self.scan()
+        self.renew()
+        self.assertEqual([one["template"] for one in self.sheets()], [""])
+        path = self.tablet.root / f"{name}.content"
+        said = json.loads(path.read_text(encoding="utf-8"))
+        said["cPages"]["pages"][0]["template"] = {"timestamp": "1:2", "value": "P Lines small"}
+        path.write_text(json.dumps(said), encoding="utf-8")
+        self.assertEqual(self.renew()["kept"], 1)
+        self.assertEqual([one["template"] for one in self.sheets()], ["lines small"])
+
+    def test_a_page_that_was_put_into_a_book_is_kept_like_a_page_of_a_notebook(self):
+        name, pages = self.tablet.document("Book", MadePage().write("中"), MadePage().write("木"), kind="pdf")
+        path = self.tablet.root / f"{name}.content"
+        said = json.loads(path.read_text(encoding="utf-8"))
+        del said["cPages"]["pages"][1]["redir"]
+        path.write_text(json.dumps(said), encoding="utf-8")
+        self.scan()
+        self.renew()
+        self.assertEqual((len(self.held()), len(self.sheets())), (2, 1))
+
+    def test_a_notebook_in_the_bin_of_the_tablet_stays(self):
+        name, _ = self.tablet.document("Notebook", MadePage().write("大"))
+        self.scan()
+        self.renew()
+        self.tablet.describe(name, "Notebook", parent="trash")
+        self.scan(keep=layers.KEPT)
+        self.assertEqual((self.renew()["removed"], len(self.sheets())), (0, 1))
+
+    def test_the_names_of_the_paper_are_short_and_unknown_paper_is_blank(self):
+        names = ("Blank", "P Dots S", "P Lines small", "P Grid medium", "P Margin small", "P Hexagon small", "29b7a561-edbb-48fb-b506-36bc19038e18:p", None)
+        self.assertEqual([sheets.template_of(name) for name in names], ["", "dots small", "lines small", "grid medium", "margin small", "hexagon small", "", ""])
 
     def test_a_page_that_changed_after_the_scan_waits(self):
         name, pages = self.tablet.document("Book", MadePage().write("中"), kind="pdf")

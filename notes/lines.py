@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import heapq
 import json
 import re
@@ -7,19 +8,20 @@ import struct
 from collections import defaultdict
 from typing import NamedTuple
 
-from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Scene, Unreadable, anchors, colour_of, drawn, name_of, on_page, paint_of, paragraphs
+from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Scene, Unreadable, colour_of, drawn, name_of, on_page, paint_of, set_text
 
 NAME = "builtin 1"
 HEADER = re.compile(rb"reMarkable \.lines file, version=(\d+) *\Z")
 HEADER_BYTES = 43
 OLD_LEFT = -702.0
 MOST_DEEP = 32
+MOST_PAPER = 10_000
 START: Id = (0, 0)
 ROOT: Id = (0, 1)
 AN_ID, A_BLOCK, SIZES = 15, 12, (8, 4, 1)
-NODE, GLYPH, GROUP, LINE, WRITTEN, TEXT = 2, 3, 4, 5, 6, 7
+NODE, GLYPH, GROUP, LINE, WRITTEN, TEXT, ABOUT = 2, 3, 4, 5, 6, 7, 13
 INSIDE = {GLYPH: 1, GROUP: 2, LINE: 3}
-SKIPPED = {0x00, 0x01, 0x08, 0x09, 0x0A, 0x0D}
+SKIPPED = {0x00, 0x01, 0x08, 0x09, 0x0A}
 POINTS = {1: "<6f", 2: "<ffHHBB"}
 BROKEN = (Unreadable, ArithmeticError, LookupError, TypeError, ValueError, struct.error)
 
@@ -142,7 +144,6 @@ class Tagged:
     def __init__(self, data: bytes):
         self.nodes: dict[Id, Node] = {}
         self.items: dict[Id, dict[Id, Item]] = defaultdict(dict)
-        self.lines: list[Line] = []
         self.places: dict[Id, float] = {}
         self.walked: set[Id] = set()
         self.scene = Scene("6", NAME)
@@ -157,6 +158,12 @@ class Tagged:
 
     def block(self, kind: int, version: int, content: bytes) -> None:
         if kind in SKIPPED:
+            return
+        if kind == ABOUT:
+            with contextlib.suppress(*BROKEN):
+                wide, high = struct.unpack("<II", Cursor(content).fields()[5])
+                if 0 < wide < MOST_PAPER and 0 < high < MOST_PAPER:
+                    self.scene.paper = wide, high
             return
         said = Cursor(content).fields()
         if kind == TEXT:
@@ -195,16 +202,18 @@ class Tagged:
             item = formats.identity()
             formats.field()
             styles[item] = STYLES.get(formats.field()[1][1], "plain")
-        found: list[tuple[Id, list[str], list[Id]]] = [(START, [], [])]
+        found: list[tuple[Id, list[str], list[Id], list[int]]] = [(START, [], [], [])]
         for item in in_order(order):
             if letters[item] == "\n":
-                found.append((item, [], []))
+                found.append((item, [], [], []))
             elif letters[item] is not None:
-                found[-1][1].append(letters[item])
-                found[-1][2].append(item)
-        self.lines = [Line(start, styles.get(start, "plain"), "".join(shown), held) for start, shown, held in found]
-        top = struct.unpack("<dd", said[3])[1]
-        self.places = anchors(self.lines, top, real(said[4]))
+                _, shown, held, spots = found[-1]
+                spots.append(len(shown))
+                held.append(item)
+                if letters[item]:
+                    shown.append(letters[item])
+        lines = [Line(start, styles.get(start, "plain"), "".join(shown), held, spots) for start, shown, held, spots in found]
+        self.places = set_text(self.scene, lines, *struct.unpack("<dd", said[3]), real(said[4]))
 
     def walk(self, parent: Id, right: float, down: float, is_shown: bool, depth: int = 0) -> None:
         if parent in self.walked or depth > MOST_DEEP:
@@ -232,7 +241,6 @@ class Tagged:
 
     def read(self) -> Scene:
         self.walk(ROOT, 0.0, 0.0, True)
-        self.scene.typed = paragraphs(self.lines)
         return self.scene
 
 

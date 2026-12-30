@@ -8,7 +8,7 @@ from io import BytesIO
 from typing import NamedTuple
 
 from . import lines
-from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Highlight, Line, Scene, Unreadable, anchors, colour_of, drawn, finished, name_of, on_page, paint_of, paragraphs
+from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Highlight, Line, Scene, Unreadable, colour_of, drawn, finished, name_of, on_page, paint_of, set_text
 
 CHOICES = ("auto", "builtin", "rmscene")
 
@@ -81,9 +81,8 @@ def upstream(data: bytes) -> Scene:
                 held.append(Line((part.start_id.part1, part.start_id.part2), STYLES.get(int(part.style.value), "plain"), str(part), letters))
             if held and held[0].start != lines.START:
                 held.insert(0, Line(lines.START, "plain", "", []))
-            places = anchors(held, tree.root_text.pos_y, tree.root_text.width)
+            places = set_text(scene, held, tree.root_text.pos_x, tree.root_text.pos_y, tree.root_text.width)
         walk(tree.root, places, 0.0, 0.0, True)
-    scene.typed = paragraphs(held)
     return scene
 
 

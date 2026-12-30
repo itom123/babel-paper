@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from . import places, readers, tied
+from . import places, readers, sheets, tied
 from .index import NoteIndex, account
 from .scan import digest_of
 from .scene import Scene, Unreadable
@@ -17,18 +17,25 @@ from .snapshot import Snapshot
 
 NAME = "layers.sqlite3"
 APPLICATION, VERSION = 0x42504C31, 1
-FORMAT, TIED, LOOSE = 1, 2, 3
+FORMAT, TIED, LOOSE, FREE = 1, 2, 3, 4
 STEP = 8
-BOOKS = ("pdf", "epub")
+KEPT = ("pdf", "epub", "notebook")
 AT_ONCE = 50
 SCHEMA = (
     "CREATE TABLE layers(revision TEXT PRIMARY KEY, owner TEXT NOT NULL, format INTEGER NOT NULL, data BLOB NOT NULL) WITHOUT ROWID",
     f"PRAGMA application_id={APPLICATION}", f"PRAGMA user_version={VERSION}",
 )
 CURRENT = (
-    "SELECT d.id AS document, d.kind, g.id AS page, r.id AS revision, r.digest FROM pages g JOIN documents d ON d.key=g.document JOIN revisions r ON r.key=g.revision "
-    "WHERE d.owner=? AND d.state='present' AND g.number IS NOT NULL AND (d.kind='epub' OR d.kind='pdf' AND g.source_page IS NOT NULL) ORDER BY d.id, g.number"
+    "SELECT d.id AS document, d.kind, d.kind NOT IN ('pdf', 'epub') OR d.kind='pdf' AND g.source_page IS NULL AS is_free, "
+    "g.id AS page, r.id AS revision, r.digest FROM pages g JOIN documents d ON d.key=g.document JOIN revisions r ON r.key=g.revision "
+    "WHERE d.owner=? AND d.state='present' AND g.number IS NOT NULL ORDER BY d.id, g.number"
 )
+
+
+def forms(row: sqlite3.Row) -> tuple[int, ...]:
+    if row["is_free"]:
+        return (FREE,)
+    return (FORMAT,) if row["kind"] == "pdf" else (TIED, LOOSE)
 
 
 def shape(scene: Scene) -> dict:
@@ -59,6 +66,7 @@ def opened(path: Path) -> Iterator[sqlite3.Connection]:
                 conn.execute(one)
         if tuple(conn.execute(f"PRAGMA {name}").fetchone()[0] for name in ("application_id", "user_version")) != (APPLICATION, VERSION):
             raise places.WrongPlace("this is not a file with the layers of a tablet")
+        conn.execute(sheets.TABLE)
         yield conn
 
 
@@ -96,6 +104,17 @@ def rendering_of(document: str, count: int | None, folders: Sequence[Path]) -> t
     return None
 
 
+def renew_paper(conn: sqlite3.Connection, owner: str, snapshot: Snapshot | None, rows: Sequence[sqlite3.Row]) -> None:
+    held: dict[str, dict[str, str]] = {}
+    for document in {row["document"] for row in rows}:
+        with contextlib.suppress(KeyError, ValueError, TypeError, AttributeError, OSError, Unreadable):
+            held[document] = snapshot.templates(document)
+    changes = [(paper, row["revision"], owner, paper) for row in rows if (paper := held.get(row["document"], {}).get(row["page"])) is not None]
+    conn.execute("BEGIN IMMEDIATE")
+    conn.executemany("UPDATE sheets SET template=? WHERE revision=? AND owner=? AND template<>?", changes)
+    conn.execute("COMMIT")
+
+
 def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderings: Sequence[Path] = ()) -> dict[str, int]:
     owner, root, counts = account(owner), places.local(folder), Counter(kept=0, made=0, waiting=0, removed=0)
     wanted = defaultdict(list)
@@ -104,18 +123,20 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
         there = {row[0]: row[1] for row in conn.execute("SELECT revision, format FROM layers WHERE owner=?", (owner,))}
         for row in current:
             is_loose = there.get(row["revision"]) == LOOSE and any((one / f"{row['document']}.pdf").is_file() for one in renderings)
-            if there.get(row["revision"]) in ((FORMAT,) if row["kind"] == "pdf" else (TIED, LOOSE)) and not is_loose:
+            if there.get(row["revision"]) in forms(row) and not is_loose:
                 counts["kept"] += 1
             else:
                 wanted[row["document"]].append(row)
-        made, reader, snapshot = [], readers.chosen(), Snapshot(root, BOOKS) if wanted else None
+        made, laid, reader, snapshot = [], [], readers.chosen(), Snapshot(root, KEPT) if current else None
 
         def write() -> None:
             conn.execute("BEGIN IMMEDIATE")
             conn.executemany("INSERT OR REPLACE INTO layers VALUES(?,?,?,?)", made)
+            conn.executemany("INSERT OR REPLACE INTO sheets VALUES(?,?,?,?,?,?,?,?,?)", laid)
             conn.execute("COMMIT")
             counts["made"] += len(made)
             made.clear()
+            laid.clear()
 
         for document, rows in wanted.items():
             try:
@@ -125,8 +146,9 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
                 continue
             is_epub = rows[0]["kind"] == "epub"
             rendering = rendering_of(document, count, renderings) if is_epub else None
-            sheets, form = Pages(order, rendering), TIED if rendering else LOOSE if is_epub else FORMAT
+            around = Pages(order, rendering)
             for row in rows:
+                form = FREE if row["is_free"] else TIED if rendering else LOOSE if is_epub else FORMAT
                 if there.get(row["revision"]) == form:
                     counts["kept"] += 1
                     continue
@@ -135,7 +157,13 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
                     if digest_of(data) != row["digest"]:
                         raise Unreadable("the page is another version now")
                     scene = readers.read_page(reader, data)
-                    made.append((row["revision"], owner, form, pack(tied.shape(scene, sheets.of(row["page"])) if is_epub else shape(scene))))
+                    if form == FREE:
+                        size = sheets.size_of(scene)
+                        whole = {**shape(scene), "rows": sheets.rows_of(scene)}
+                        laid.append((row["revision"], owner, "", *size, sheets.small(scene)))
+                    else:
+                        whole = tied.shape(scene, around.of(row["page"])) if is_epub else shape(scene)
+                    made.append((row["revision"], owner, form, pack(whole)))
                 except (KeyError, OSError, ValueError, TypeError, ArithmeticError, RecursionError, RuntimeError, Unreadable):
                     counts["waiting"] += 1
             if rendering:
@@ -148,6 +176,8 @@ def renew(index: NoteIndex, folder: str | os.PathLike[str], owner: str, renderin
         if gone:
             conn.execute("BEGIN IMMEDIATE")
             conn.executemany("DELETE FROM layers WHERE revision=? AND owner=?", [(one, owner) for one in gone])
+            conn.executemany("DELETE FROM sheets WHERE revision=? AND owner=?", [(one, owner) for one in gone])
             conn.execute("COMMIT")
         counts["removed"] = len(gone)
+        renew_paper(conn, owner, snapshot, [row for row in current if row["is_free"]])
     return dict(counts)
