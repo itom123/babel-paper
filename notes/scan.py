@@ -46,9 +46,12 @@ def passages(document: str, page: str, scene: Scene) -> list[Passage]:
 
 
 class Scan:
-    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool, sure: Collection[str] = (), keep: Collection[str] = ()):
-        self.index, self.conn, self.owner, self.source, self.reader, self.full, self.sure, self.keep = index, index.conn, owner, source, reader, full, sure, keep
+    def __init__(self, index: NoteIndex, owner: str, source: str, reader: Reader, full: bool, sure: Collection[str] = (), keep: Collection[str] = (), books: Collection[str] | None = None):
+        self.index, self.conn, self.owner, self.source, self.reader, self.full, self.sure, self.keep, self.books = index, index.conn, owner, source, reader, full, sure, keep, books
         self.report = Report()
+
+    def stays(self, name: str, kind: str) -> bool:
+        return kind in self.keep and (self.books is None or name in self.books)
 
     def document(self, found: Document) -> None:
         self.report.unlisted += found.unlisted
@@ -59,10 +62,10 @@ class Scan:
             if row and row["owner"] != self.owner:
                 self.report.problems.append(Problem(found.id, "", "the document belongs to another account"))
                 return
-            if row and found.is_trashed and found.kind in self.keep:
+            if row and found.is_trashed and self.stays(found.id, found.kind):
                 self.report.kept += 1
                 found = found._replace(is_trashed=False)
-            elif row and found.is_trashed and row["kind"] in self.keep:
+            elif row and found.is_trashed and self.stays(found.id, row["kind"]):
                 self.report.kept += 1
                 if row["state"] != "present":
                     self.conn.execute("UPDATE documents SET state='present', changed_at=? WHERE key=?", (now(), row["key"]))
@@ -170,7 +173,7 @@ class Scan:
 
 def scan(
     index: NoteIndex, folder: str | os.PathLike[str], owner: str, *, source: str = "tablet", full: bool = False, part: bool = False, reader: str = "auto", sure: Collection[str] = (),
-    keep: Collection[str] = (),
+    keep: Collection[str] = (), books: Collection[str] | None = None,
 ) -> Report:
     owner, root = account(owner), places.local(folder)
     if not isinstance(source, str) or not source.strip():
@@ -179,7 +182,7 @@ def scan(
         raise places.WrongPlace("the index must be apart from the snapshot of the tablet")
     typeset.learn(index.path.with_name(typeset.PAIRS_NAME))
     snapshot = Snapshot(root, keep)
-    work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure, keep)
+    work = Scan(index, owner, source.strip(), readers.chosen(reader), full, sure, keep, books)
     work.report.problems += [Problem(name, "", reason) for name, reason in snapshot.broken]
     for found in snapshot.documents():
         if isinstance(found, Document):

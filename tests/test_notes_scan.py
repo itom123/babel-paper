@@ -153,6 +153,18 @@ class Scanning(NotesCase):
         self.scan(keep=("pdf", "epub"), part=True)
         self.assertEqual(self.texts("harbour"), ["beside the harbour, once more"])
 
+    def test_a_document_that_is_no_book_of_the_library_goes_with_the_tablet(self):
+        book, _ = self.tablet.document("Book", MadePage().text("beside the harbour"), kind="pdf")
+        guide, _ = self.tablet.document("Guide", MadePage().text("swipe to the next page"), kind="pdf")
+        self.scan(keep=("pdf", "epub"), books={book})
+        for name, title in ((book, "Book"), (guide, "Guide")):
+            self.tablet.describe(name, title, "trash")
+        report = self.scan(keep=("pdf", "epub"), books={book})
+        self.assertEqual((report.kept, self.texts("harbour"), self.texts("swipe")), (1, ["beside the harbour"], []))
+        self.tablet.describe(guide, "Guide")
+        self.scan(keep=("pdf", "epub"), books={book})
+        self.assertEqual(self.texts("swipe"), ["swipe to the next page"])
+
     def test_the_bin_is_not_read(self):
         name, _ = self.tablet.document("a", MadePage().text("typed"))
         held, _ = self.tablet.document("b", MadePage().text("in a folder"), parent=self.tablet.folder("Folder", "trash"))

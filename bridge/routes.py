@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 from notes import places
@@ -15,6 +15,10 @@ from .collect import UUID, Local, Tablet, collect, drop_gone, is_wanted, known
 from .identity import ask_library, bootstrap_owner
 
 ORIGINALS = "/bin/bash /home/root/babel-library/originals.sh"
+IN_LIBRARY = (
+    "SELECT d.id FROM remarkable_documents d LEFT JOIN items i ON i.id=d.item_id "
+    "WHERE d.status NOT IN ('left_out','gone') AND (d.item_id IS NULL OR i.id IS NOT NULL AND i.deleted_at IS NULL)"
+)
 OLD_SECONDS = 7 * 24 * 3600
 
 
@@ -29,33 +33,46 @@ class Routes:
         for one in (mirror, books, inbox, listing):
             places.apart(one.resolve(), windows.resolve())
         self.windows, self.mirror, self.books, self.inbox, self.listing, self.database = windows, mirror, books, inbox, listing, database
-        self.unsure = listing.with_name("over-wifi.json")
+        self.unsure, self.absent = listing.with_name("over-wifi.json"), listing.with_name("absent.json")
 
     def notes(self, run: Callable[[str, bytes], bytes] | None) -> dict[str, dict[str, int]]:
         unsure, settled = self.read_unsure()
-        before, gone = (set(unsure), set(settled)), set()
+        before, gone, books, waiting = (set(unsure), set(settled)), set(), self.in_library(), self.read_waiting()
+        waited = dict(waiting)
         said = {"windows": collect(Local(self.windows), self.mirror, unsure=unsure)}
         try:
             if (self.inbox / "notes").is_dir():
                 said["wifi"] = collect(Local(self.inbox / "notes"), self.mirror, is_tablet=True, unsure=unsure)
-            if dropped := self.follow_list():
+            if dropped := self.follow_list(books, waiting):
                 gone |= dropped
                 said.setdefault("wifi", {})["gone"] = len(dropped)
             if run:
-                said["usb"] = collect(Tablet(run), self.mirror, is_first_voice=True, unsure=unsure, settled=settled, gone=gone)
+                said["usb"] = collect(Tablet(run), self.mirror, is_first_voice=True, unsure=unsure, settled=settled, gone=gone, books=books, waiting=waiting)
         finally:
             for document in (settled - before[1]) | gone:
                 self.drop_notes(document)
+            if waiting != waited:
+                keep(self.absent, json.dumps(waiting))
             if (unsure, settled) != before:
                 self.write_unsure(unsure, settled)
         return said
 
-    def follow_list(self) -> set[str]:
+    def in_library(self) -> set[str]:
+        return ask_library(self.database, lambda conn: {row[0] for row in conn.execute(IN_LIBRARY)})
+
+    def read_waiting(self) -> dict[str, float]:
+        try:
+            said = json.loads(self.absent.read_text(encoding="ascii"))
+            return {name: float(when) for name, when in said.items() if re.fullmatch(UUID, name)}
+        except (OSError, ValueError, TypeError, AttributeError):
+            return {}
+
+    def follow_list(self, books: Collection[str], waiting: dict[str, float]) -> set[str]:
         listing = self.inbox / "documents.txt"
         if not listing.is_file():
             return set()
         there = {line for line in listing.read_text(encoding="ascii", errors="replace").split() if re.fullmatch(UUID, line)}
-        return drop_gone(self.mirror, there, listing.stat().st_mtime_ns)
+        return drop_gone(self.mirror, there, listing.stat().st_mtime_ns, books, waiting)
 
     def drop_notes(self, document: str) -> None:
         for path in self.sent_of(document):

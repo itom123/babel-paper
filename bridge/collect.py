@@ -21,6 +21,7 @@ AT_ONCE = 2000
 DOCUMENTS_AT_ONCE = 50
 PICTURES_AT_ONCE = 20
 FEW = 3
+SURE_SECONDS = 12 * 3600
 DAY_MS = 24 * 3600 * 1000
 
 
@@ -102,7 +103,7 @@ def is_notebook(path: Path) -> bool:
         return False
 
 
-def drop_gone(mirror: Path, there: Collection[str], listed_ns: float = float('inf')) -> set[str]:
+def drop_gone(mirror: Path, there: Collection[str], listed_ns: float = float('inf'), books: Collection[str] | None = None, waiting: dict[str, float] | None = None) -> set[str]:
     live, known_there = {}, False
     for path in mirror.glob('*.metadata'):
         try:
@@ -113,11 +114,21 @@ def drop_gone(mirror: Path, there: Collection[str], listed_ns: float = float('in
         if not isinstance(said, dict) or said.get('type') != 'DocumentType':
             continue
         known_there |= path.stem in there
-        if not said.get('deleted') and said.get('parent') != 'trash' and is_notebook(path):
+        if not said.get('deleted') and said.get('parent') != 'trash' and (is_notebook(path) or books is not None and path.stem not in books):
             live[path] = said, changed
     gone = {path: held for path, held in live.items() if path.stem not in there and held[1] < listed_ns}
-    if not known_there or len(gone) > max(FEW, len(live) // 2):
+    waiting = {} if waiting is None else waiting
+    if not known_there:
         return set()
+    if len(gone) > max(FEW, len(live) // 2):
+        now, absent = time.time(), {path.stem for path in gone}
+        for name in waiting.keys() - absent:
+            del waiting[name]
+        for name in absent:
+            waiting.setdefault(name, now)
+        gone = {path: held for path, held in gone.items() if now - waiting[path.stem] > SURE_SECONDS}
+    else:
+        waiting.clear()
     for path, (said, changed) in gone.items():
         put(path, json.dumps({**said, 'deleted': True}, ensure_ascii=False).encode(), changed)
     return {path.stem for path in gone}
@@ -127,7 +138,7 @@ def last(name: str) -> int:
     return 2 if name.endswith('.metadata') else 1 if name.endswith('.content') else 0
 
 
-def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None, settled: set[str] | None = None, gone: set[str] | None = None) -> dict[str, int]:
+def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None, settled: set[str] | None = None, gone: set[str] | None = None, books: Collection[str] | None = None, waiting: dict[str, float] | None = None) -> dict[str, int]:
     is_tablet, unsure, settled = is_tablet or is_first_voice, set() if unsure is None else unsure, set() if settled is None else settled
     mirror.mkdir(parents=True, exist_ok=True, mode=0o700)
     doubted = set(unsure) if is_first_voice else set()
@@ -174,7 +185,7 @@ def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool 
     for start in range(0, len(missing), PICTURES_AT_ONCE):
         for name, data, changed in source.read(missing[start:start + PICTURES_AT_ONCE]):
             counts['pictures'] += put(mirror / name, data, changed)
-    if is_first_voice and (dropped := drop_gone(mirror, parts.keys())):
+    if is_first_voice and (dropped := drop_gone(mirror, parts.keys(), books=books, waiting=waiting)):
         counts['gone'] = len(dropped)
         if gone is not None:
             gone |= dropped

@@ -27,7 +27,9 @@ A notebook in the bin of the tablet says so in its own description, and this com
 - Over USB the list is always complete.
 - Over Wi-Fi `send-changes.sh` sends the list when it changes (`documents.txt`). A list counts only for descriptions that are older than it.
 
-The copy in the mirror then gets `deleted`, and nothing is erased. Books are never touched. To be safe, a list takes nothing away if it knows none of our documents (a tablet that was reset), or if more than half of the notebooks, and more than three, would go at once. Such a great clean-up still works through the bin.
+The copy in the mirror then gets `deleted`, and nothing is erased. Books of the library are never touched. The same is true for a PDF or an EPUB that is no book of the library (`in_library` in `bridge/routes.py`): one without a record, one that was left out, and one that the owner deleted in the library.
+
+To be safe, a list takes nothing away if it knows none of our documents (a tablet that was reset). If more than half would go at once, and more than three, they wait in `absent.json`, and go if they are still absent 12 hours later. The bin works at once.
 
 ## Pictures on a page
 
