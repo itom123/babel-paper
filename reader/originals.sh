@@ -12,10 +12,8 @@ flock -n 8 || exit 75
 cd "$documents" || exit 1
 touch "$sums"
 
-originals() { find . -maxdepth 1 -name '*.content' -exec grep -lE "\"fileType\": *\"$1\"" {} + | sed "s|^\./|n |;s|\.content\$|.$1|"; }
 state() {
-  originals pdf
-  originals epub
+  find . -maxdepth 1 -name '*.epub' | sed 's|^\./|e |;s|\.epub$||'
   find . -maxdepth 1 -name '*.metadata' -exec grep -lE '"(deleted": *true|parent": *"trash")' {} + | sed 's|^\./|g |;s|\.metadata$||'
   sed 's/^/s /' "$sums"
   find . -maxdepth 1 \( -name '*.pdf' -o -name '*.epub' \) -exec stat -c 'f %n %s %Y' {} + | sed 's|^f \./|f |'
@@ -23,11 +21,11 @@ state() {
 choose() {
   awk -v now="$(date +%s)" -v still="$still" '
     $1 == "g" { gone[$2] = 1 }
-    $1 == "n" { wanted[$2] = 1 }
+    $1 == "e" { typeset[$2] = 1 }
     $1 == "s" { sum[$2 " " $3 " " $4 " " $5] = $6 }
     $1 == "f" {
       split($2, part, ".")
-      if (length(part[1]) != 36 || !($2 in wanted) || part[1] in gone || now - $4 < still) next
+      if (length(part[1]) != 36 || part[2] == "pdf" && part[1] in typeset || part[1] in gone || now - $4 < still) next
       row = part[1] " " part[2] " " $3 " " $4
       print (row in sum) ? row " " sum[row] : row
     }'
@@ -42,6 +40,7 @@ rows=$(state | choose)
 while read -r id kind size changed sum; do
   [ -n "$id" ] || continue
   if [ -z "$sum" ]; then
+    grep -qE "\"fileType\": *\"$kind\"" "$id.content" 2>/dev/null || continue
     is_whole "$id" "$kind" || continue
     sum=$(sha256sum "$id.$kind" | cut -c1-64)
     [ "$(stat -c '%s %Y' "$id.$kind" 2>/dev/null)" = "$size $changed" ] || continue
