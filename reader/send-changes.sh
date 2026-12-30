@@ -36,7 +36,7 @@ newest() { awk -v most=0 '$3 > most { most = $3 } END { print most }'; }
 
 listing() {
   find . -path "./${1:-}*" -type f ! -name '*.pdf' ! -name '*.epub' -exec stat -c '%n %s %Y' {} + | sed 's|^\./||' |
-    grep -E "^$id(\.(metadata|content|pagedata)|/$page(\.rm|-metadata\.json)|\.highlights/$page\.json) " | sort
+    grep -E "^$id(\.(metadata|content|pagedata)|/$page(\.rm|-metadata\.json)|/$page/$id\.(png|jpe?g)|\.highlights/$page\.json) " | sort
 }
 send_file() {
   local name=$1 way=$2 size=$3 sum=$4 at

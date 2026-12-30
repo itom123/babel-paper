@@ -11,7 +11,7 @@ from pathlib import Path
 from notes import places
 
 from . import originals
-from .collect import NAME, UUID, Local, Tablet, collect, known
+from .collect import UUID, Local, Tablet, collect, is_wanted, known
 from .identity import ask_library, bootstrap_owner
 
 ORIGINALS = "/bin/bash /home/root/babel-library/originals.sh"
@@ -54,8 +54,8 @@ class Routes:
     def sent_of(self, document: str) -> list[Path]:
         notes = self.inbox / "notes"
         return [
-            path for pattern in (f"{document}.*", f"{document}/*", f"{document}.highlights/*") for path in notes.glob(pattern)
-            if path.is_file() and NAME.fullmatch(path.relative_to(notes).as_posix())]
+            path for pattern in (f"{document}.*", f"{document}/*", f"{document}/*/*", f"{document}.highlights/*") for path in notes.glob(pattern)
+            if path.is_file() and is_wanted(path.relative_to(notes).as_posix())]
 
     def write_unsure(self, unsure: set[str], settled: set[str]) -> None:
         keep(self.unsure, json.dumps({"unsure": sorted(unsure), "settled": sorted(settled)}))

@@ -51,6 +51,18 @@ class Highlight(NamedTuple):
     length: int = 0
 
 
+class Picture(NamedTuple):
+    name: str
+    corners: tuple[tuple[float, float], ...]
+    part: tuple[float, float, float, float]
+
+    @property
+    def bounds(self) -> tuple[float, float, float, float]:
+        (left, top), (over_x, over_y), (down_x, down_y) = self.corners
+        across, along = (left, over_x, down_x, over_x + down_x - left), (top, over_y, down_y, over_y + down_y - top)
+        return min(across), min(along), max(across), max(along)
+
+
 class Drawn(NamedTuple):
     tool: int
     width: float
@@ -67,6 +79,7 @@ class Scene:
     reader: str
     typed: list[Paragraph] = field(default_factory=list)
     highlights: list[Highlight] = field(default_factory=list)
+    pictures: list[Picture] = field(default_factory=list)
     drawn: list[Drawn] = field(default_factory=list)
     shown: list[Drawn] = field(default_factory=list)
     marks: int = 0

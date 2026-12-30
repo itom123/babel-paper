@@ -133,6 +133,42 @@ class Kept(NotesCase):
         self.assertEqual((self.renew()["made"], self.renew()["made"]), (2, 0))
         self.assertAlmostEqual(self.sheets()[0]["small"]["rows"][0][5], before - 3.3, 1)
 
+    PNG = b"\x89PNG\r\n\x1a\nmade up"
+    FILE = "0a1b2c3d-0000-4000-8000-00000000000a.png"
+
+    def pictures(self) -> list[tuple]:
+        conn = sqlite3.connect(self.path.with_name(layers.NAME))
+        try:
+            return conn.execute("SELECT name, owner, data FROM pictures").fetchall()
+        finally:
+            conn.close()
+
+    def hang(self, name: str, page: str, data: bytes) -> None:
+        folder = self.tablet.root / name / page
+        folder.mkdir(exist_ok=True)
+        (folder / self.FILE).write_bytes(data)
+
+    def test_a_picture_is_kept_with_its_page_and_may_arrive_later(self):
+        name, pages = self.tablet.document("Notebook", MadePage().picture(self.FILE, ((0, 100), (900, 100), (900, 400), (0, 400))).write("大"))
+        self.scan()
+        self.assertEqual((self.renew()["made"], self.pictures()), (1, [(self.FILE, OWNER, None)]))
+        self.hang(name, pages[0], b"<svg/>")
+        self.assertNotIn("pictures", self.renew())
+        self.hang(name, pages[0], self.PNG)
+        self.assertEqual(self.renew(), {"kept": 1, "made": 0, "waiting": 0, "removed": 0, "pictures": 1})
+        self.assertEqual(self.pictures(), [(self.FILE, OWNER, self.PNG)])
+        said = [[self.FILE, [0, 100, 900, 100, 0, 400], [0, 0, 1, 1]]]
+        self.assertEqual((self.sheets()[0]["small"]["pictures"], next(iter(self.held().values()))["pictures"], self.sheets()[0]["wide"]), (said, said, 1626.0))
+        self.tablet.page(name, pages[0], MadePage().write("木"))
+        self.scan()
+        self.renew()
+        self.assertEqual(self.pictures(), [])
+
+    def test_the_writing_beside_a_picture_can_be_searched(self):
+        self.tablet.document("Notebook", MadePage().picture(self.FILE).text("harbour"))
+        self.assertEqual(self.scan().problems, [])
+        self.assertEqual(self.texts("harbour"), ["harbour"])
+
     def test_the_names_of_the_paper_are_short_and_unknown_paper_is_blank(self):
         names = ("Blank", "P Dots S", "P Lines small", "P Grid medium", "P Margin small", "P Hexagon small", "29b7a561-edbb-48fb-b506-36bc19038e18:p", None)
         self.assertEqual([sheets.template_of(name) for name in names], ["", "dots small", "lines small", "grid medium", "margin small", "hexagon small", "", ""])

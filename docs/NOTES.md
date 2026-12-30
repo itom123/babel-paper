@@ -93,7 +93,7 @@ python -m notes withdraw <revision id> <reader account id>
 
 The page list comes from `cPages`, then from `pages`. A page that only `pages` names comes last. If no list names a page, the program uses the page files. A notebook needs no PDF and no EPUB.
 
-With `rmscene`, `auto` uses it for version 6. If it cannot read a part of a page, the program tries the built-in reader and keeps the result that loses less. `rmscene` drops such parts without an error, so the program counts them and marks the page as `partial`. The program also stops its log messages, because they can contain note text.
+**The built-in reader comes first,** because only it knows the size of the paper, subheadings, numbered lists and pictures. If it cannot read a part of a page, `auto` tries `rmscene` and keeps the result that loses less. Until 30 December 2026 the order was the other way round. The rows had been measured with the built-in reader, but most pages were made with `rmscene`: with the wrong paper width, and with subheadings as `bold`. So measure with `auto`, the reader that is really in use. `rmscene` drops such parts without an error, so the program counts them and marks the page as `partial`. The program also stops its log messages, because they can contain note text.
 
 ## Ink
 
@@ -212,6 +212,10 @@ The tablet makes its own pages from an EPUB, and other pages after each change o
 | `screen` | The height of this screen: 1872, 2160 or 1458 |
 | `template` | The paper: `lines`, `dots`, `grid`, `margin` or `hexagon`, and its size. Empty is blank. It follows the tablet without new ink |
 | `small` | A light drawing for an overview, about a third of the page |
+
+**Pictures.** A page can hold pictures: a photo, a screenshot, or the small calendar that the tablet puts on the notes of a meeting. Block 14 names the files, and block 15 has the four corners of each picture and the part of the file that it shows. The files lie in a folder with the name of the page. Both drawings have `pictures`: the name, three corners (upper left, upper right, lower left) and the part. Table `pictures` has the files. A row without data waits for its file, and each run looks for it again. Only PNG and JPEG are possible.
+
+Before 30 December 2026 such a page was `partial`, so its handwriting was never read. A picture on a page of a PDF or an EPUB is read, but not shown yet. The tablet had none.
 
 A notebook that goes to the bin of the tablet stays, as a book does. Give `keep` the value `notebook` too.
 

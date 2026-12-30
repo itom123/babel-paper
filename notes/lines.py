@@ -8,9 +8,9 @@ import struct
 from collections import defaultdict
 from typing import NamedTuple
 
-from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Scene, Unreadable, colour_of, drawn, name_of, on_page, paint_of, set_text
+from .scene import END_ANCHOR, MOST_LETTERS, STYLES, Drawn, Highlight, Id, Line, Picture, Scene, Unreadable, colour_of, drawn, name_of, on_page, paint_of, set_text
 
-NAME = "builtin 2"
+NAME = "builtin 3"
 HEADER = re.compile(rb"reMarkable \.lines file, version=(\d+) *\Z")
 HEADER_BYTES = 43
 OLD_LEFT = -702.0
@@ -20,8 +20,10 @@ LEVEL = 2
 START: Id = (0, 0)
 ROOT: Id = (0, 1)
 AN_ID, A_BLOCK, SIZES = 15, 12, (8, 4, 1)
-NODE, GLYPH, GROUP, LINE, WRITTEN, TEXT, ABOUT = 2, 3, 4, 5, 6, 7, 13
-INSIDE = {GLYPH: 1, GROUP: 2, LINE: 3}
+NODE, GLYPH, GROUP, LINE, WRITTEN, TEXT, ABOUT, FILES, PICTURE = 2, 3, 4, 5, 6, 7, 13, 14, 15
+INSIDE = {GLYPH: 1, GROUP: 2, LINE: 3, PICTURE: 7}
+PICTURE_NAME = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:png|jpe?g)")
+A_KEY = 16
 SKIPPED = {0x00, 0x01, 0x08, 0x09, 0x0A}
 POINTS = {1: "<6f", 2: "<ffHHBB"}
 BROKEN = (Unreadable, ArithmeticError, LookupError, TypeError, ValueError, struct.error)
@@ -154,6 +156,7 @@ class Tagged:
         self.nodes: dict[Id, Node] = {}
         self.items: dict[Id, dict[Id, Item]] = defaultdict(dict)
         self.places: dict[Id, float] = {}
+        self.files: dict[bytes, str] = {}
         self.walked: set[Id] = set()
         self.scene = Scene("6", NAME)
         cursor = Cursor(data)
@@ -180,6 +183,8 @@ class Tagged:
         elif kind == NODE:
             anchor, right = said.get(7), said.get(10)
             self.nodes[said[1]] = Node(newest(said[3]) != b"\0", anchor and newest(anchor), real(newest(right)) if right else 0.0)
+        elif kind == FILES:
+            self.files.update(files_in(said[1]))
         elif kind in INSIDE:
             value = said.get(6)
             if value is not None and value[0] != INSIDE[kind]:
@@ -243,6 +248,8 @@ class Tagged:
                     self.scene.hidden += 1
                 elif item.kind == GLYPH:
                     self.scene.highlights.append(glyph(name_of(name), said))
+                elif item.kind == PICTURE:
+                    self.scene.pictures.append(picture(said, self.files, right, down))
                 else:
                     self.scene.drawn.append(line(said, item.version, right, down))
             except BROKEN:
@@ -261,6 +268,29 @@ def glyph(name: str, said: dict[int, object]) -> Highlight:
     start = whole(said[2]) if 2 in said else None
     length = whole(said[3]) if 3 in said else len(text)
     return Highlight(name, text, colour_of(whole(said[4]), (red, green, blue, alpha) if 10 in said else None), boxes, start, length)
+
+
+def files_in(raw: bytes) -> dict[bytes, str]:
+    cursor, found = Cursor(raw), {}
+    for _ in range(cursor.short()):
+        one = Cursor(cursor.field()[1])
+        key = one.take(A_KEY)
+        found[key] = string(newest(one.fields()[1]))[0]
+    return found
+
+
+def picture(said: dict[int, object], files: dict[bytes, str], right: float, down: float) -> Picture:
+    name = files[newest(said[1])]
+    if not PICTURE_NAME.fullmatch(name):
+        raise Unreadable("an unknown kind of picture")
+    cursor = Cursor(said[3])
+    numbers = cursor.unpack(f"<{cursor.short()}f")
+    places = {(u, v): (x + right, y + down) for x, y, u, v in zip(*[iter(numbers)] * 4, strict=True)}
+    across, along = {u for u, _ in places}, {v for _, v in places}
+    part = min(across), min(along), max(across), max(along)
+    if not (0 <= part[0] < part[2] <= 1 and 0 <= part[1] < part[3] <= 1):
+        raise Unreadable("a picture has no size")
+    return Picture(name, on_page((places[part[0], part[1]], places[part[2], part[1]], places[part[0], part[3]])), part)
 
 
 def line(said: dict[int, object], version: int, right: float, down: float) -> Drawn:

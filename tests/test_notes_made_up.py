@@ -159,6 +159,18 @@ class MadePage:
         self.blocks.append(self.placed(5, layer, inner(6, value), 2))
         return self
 
+    def picture(self, file: str, corners=((0, 0), (40, 0), (40, 40), (0, 40)), part=(0.0, 0.0, 1.0, 1.0), layer: tuple[int, int] = LAYER, is_listed: bool = True) -> MadePage:
+        key, (left, top, right, bottom) = uuid.uuid4().bytes, part
+        if is_listed:
+            entry = key + inner(1, named(1, (1, 5)) + string(2, file)) + inner(2, named(1, (0, 0)) + inner(2, b"\x11\0"))
+            self.blocks.append(outer(14, inner(1, short(1) + inner(0, entry)), 3))
+        spots = ((left, top), (right, top), (right, bottom), (left, bottom))
+        numbers = [value for corner, spot in zip(corners, spots, strict=True) for value in (*corner, *spot)]
+        value = b"\7" + inner(1, named(1, (1, 6)) + inner(2, key)) + named(2, (1, 7)) + inner(3, short(16) + struct.pack("<16f", *numbers))
+        value += inner(4, short(6) + struct.pack("<6I", 0, 1, 2, 2, 3, 0))
+        self.blocks.append(self.placed(15, layer, inner(6, value), 2))
+        return self
+
     def write(self, text: str, **more) -> MadePage:
         for points in writing(text, **more):
             self.stroke(points)

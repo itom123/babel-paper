@@ -20,6 +20,10 @@ New books and notes can come over three ways. They all end in the same place, so
 8. **The library remembers.** A book that goes to the trash of the tablet, or disappears from it, stays in the library with all its notes, and the notes stay in the reader and in the search. If the same file comes back as a new document, it finds them again. The same is true for a notebook since 30 December 2026. `keep` in `notes/scan.py` names the kinds that stay, and `is_kept` in `bridge/identity.py` does the same for the files. Tested on a private copy of the real data: all 446 books with notes were deleted, and all 4,973 pages stayed.
 9. **What the library cannot identify goes to a room of its own.** `bridge/room.py` copies each file that the intake left out to the folder `0 New, not judged yet` of the room, with its reason, one time. The room is a normal folder outside the library: nothing in it is in the database, in the search or on the page. A file that the owner deletes there does not come back.
 
+## Pictures on a page
+
+A picture lies in `<document>/<page>/`. Its name belongs to one picture and never changes. Thus a picture that is missing comes from any of the three ways, also if the page itself is known already. It goes to the recovery store too, and it stays when the tablet removes it. Over Wi-Fi this needs the `send-changes.sh` of 30 December 2026 on the tablet.
+
 ## What comes over Wi-Fi is checked again
 
 A sending key could be stolen. Thus a document that changed over Wi-Fi is marked, and the next USB connection compares it with the tablet. The tablet wins, also in the search index. One thing stays open: a document that never was on the tablet stays in the private index until the owner cancels the key and removes it.

@@ -13,8 +13,14 @@ TABLE = (
 )
 EDGE, FOOT = 24.0, 90.0
 NEAR = 5.0
+RULES = "pictures 1"
 RULED = re.compile(r"P? ?(Lines|Dots|Grid|Margin|Hexagon)\b(?: (small|medium|large|S|M|L)\b)?", re.IGNORECASE)
 SIZES = {"s": "small", "m": "medium", "l": "large"}
+
+
+PICTURES = (
+    "CREATE TABLE IF NOT EXISTS pictures(revision TEXT NOT NULL, name TEXT NOT NULL, owner TEXT NOT NULL, data BLOB, PRIMARY KEY(revision, name)) WITHOUT ROWID"
+)
 
 
 class Size(NamedTuple):
@@ -48,6 +54,9 @@ def size_of(scene: Scene) -> Size:
         for x, y, box_wide, box_high in lit.boxes:
             across.append((x, x + box_wide))
             down.append((y, y + box_high))
+    for left, top, right, bottom in (one.bounds for one in scene.pictures):
+        across.append((left, right))
+        down.append((top, bottom))
     if not down:
         return Size(-wide / 2, 0.0, float(wide), float(high), float(high))
     left, right = min(one for one, _ in across), max(one for _, one in across)
@@ -83,7 +92,11 @@ def lit_of(scene: Scene) -> list[list]:
     return [[one.colour, "", [[round(edge) for edge in box] for box in one.boxes]] for one in scene.highlights if one.boxes]
 
 
+def pictures_of(scene: Scene) -> list[list]:
+    return [[one.name, [round(value, 2) for place in one.corners for value in place], [round(value, 5) for value in one.part]] for one in scene.pictures]
+
+
 def small(scene: Scene) -> bytes:
     strokes = [[one.tool, one.paint, round(one.width, 1), thinned(one)] for one in scene.shown if one.points]
-    said = {"rows": rows_of(scene), "strokes": strokes, "lit": lit_of(scene)}
+    said = {"rows": rows_of(scene), "strokes": strokes, "lit": lit_of(scene), "pictures": pictures_of(scene)}
     return zlib.compress(json.dumps(said, ensure_ascii=False, separators=(",", ":")).encode(), 6)

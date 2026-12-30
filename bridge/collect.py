@@ -12,13 +12,19 @@ from typing import Callable, Iterable, Iterator
 UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 PAGE = rf'(?:{UUID}|\d{{1,5}})'
 NAME = re.compile(rf'({UUID})(?:\.(?:metadata|content|pagedata)|/{PAGE}(?:\.rm|-metadata\.json)|\.highlights/{PAGE}\.json)')
+PICTURE = re.compile(rf'({UUID})/{PAGE}/{UUID}\.(?:png|jpe?g)')
 FOLDER = '/home/root/.local/share/remarkable/xochitl'
 LIST = f"cd {FOLDER} && find . -type f ! -name '*.pdf' ! -name '*.epub'"
 SEND = f'cd {FOLDER} && tar -cf - -T -'
 MOST_BYTES = 64 * 1024 * 1024
 AT_ONCE = 2000
 DOCUMENTS_AT_ONCE = 50
+PICTURES_AT_ONCE = 20
 DAY_MS = 24 * 3600 * 1000
+
+
+def is_wanted(name: str) -> bool:
+    return bool(NAME.fullmatch(name) or PICTURE.fullmatch(name))
 
 
 class Local:
@@ -28,7 +34,7 @@ class Local:
     def listing(self) -> set[str]:
         return {
             name for path in self.root.rglob('*')
-            if NAME.fullmatch(name := path.relative_to(self.root).as_posix()) and path.is_file() and not path.is_symlink()}
+            if is_wanted(name := path.relative_to(self.root).as_posix()) and path.is_file() and not path.is_symlink()}
 
     def read(self, names: Iterable[str]) -> Iterator[tuple[str, bytes, int]]:
         for name in names:
@@ -42,7 +48,7 @@ class Tablet:
 
     def listing(self) -> set[str]:
         said = self.run(LIST, b'').decode('utf-8', 'replace').splitlines()
-        return {name for line in said if NAME.fullmatch(name := line.strip().removeprefix('./'))}
+        return {name for line in said if is_wanted(name := line.strip().removeprefix('./'))}
 
     def read(self, names: Iterable[str]) -> Iterator[tuple[str, bytes, int]]:
         names = list(names)
@@ -94,9 +100,13 @@ def last(name: str) -> int:
 def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool = False, unsure: set[str] | None = None, settled: set[str] | None = None) -> dict[str, int]:
     is_tablet, unsure, settled = is_tablet or is_first_voice, set() if unsure is None else unsure, set() if settled is None else settled
     mirror.mkdir(parents=True, exist_ok=True, mode=0o700)
-    counts, parts, about = Counter(documents=0, files=0), defaultdict(set), {}
+    doubted = set(unsure) if is_first_voice else set()
+    counts, parts, about, pictures = Counter(documents=0, files=0), defaultdict(set), {}, []
     for name in source.listing():
-        parts[NAME.fullmatch(name)[1]].add(name)
+        if found := NAME.fullmatch(name):
+            parts[found[1]].add(name)
+        else:
+            pictures.append(name)
     for name, data, changed in source.read(sorted(f'{one}.metadata' for one in parts if f'{one}.metadata' in parts[one])):
         document = name.removesuffix('.metadata')
         now, before = modified(data), known(mirror / name)
@@ -128,4 +138,10 @@ def collect(source, mirror: Path, is_first_voice: bool = False, is_tablet: bool 
                 unsure.discard(document)
                 if is_first_voice:
                     settled.add(document)
+    missing = sorted(
+        name for name in pictures
+        if (mirror / f'{(document := PICTURE.fullmatch(name)[1])}.metadata').is_file() and (document in doubted or not (mirror / name).is_file()))
+    for start in range(0, len(missing), PICTURES_AT_ONCE):
+        for name, data, changed in source.read(missing[start:start + PICTURES_AT_ONCE]):
+            counts['pictures'] += put(mirror / name, data, changed)
     return dict(counts)

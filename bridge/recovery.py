@@ -14,6 +14,7 @@ from notes.places import apart, local, private
 
 DOCUMENT = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 ALLOWED = re.compile(DOCUMENT + r'(?:\.(?:metadata|content|pagedata|template|epub|pdf|epubindex)|(?:\.highlights)?/(?:' + DOCUMENT + r'|\d{1,5})(?:-metadata\.json|\.json|\.rm))')
+PICTURE = re.compile(DOCUMENT + '/(?:' + DOCUMENT + r'|\d{1,5})/' + DOCUMENT + r'\.(?:png|jpe?g)')
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS verified(path TEXT PRIMARY KEY, stamp TEXT NOT NULL, digest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS objects(digest TEXT PRIMARY KEY, source TEXT NOT NULL, stamp TEXT NOT NULL);
@@ -52,6 +53,12 @@ def inventory(root):
                     raise ValueError('Linked input')
                 if page.is_file() and ALLOWED.fullmatch(name):
                     yield name, page
+                elif page.is_dir() and re.fullmatch(DOCUMENT + r'|\d{1,5}', page.name):
+                    for picture in page.iterdir():
+                        if not plain(picture):
+                            raise ValueError('Linked input')
+                        if picture.is_file() and PICTURE.fullmatch(name := picture.relative_to(root).as_posix()):
+                            yield name, picture
 
 
 def saved(conn, path, counts, full=False):
@@ -170,7 +177,7 @@ def reconcile(snapshot, backup, manifest, destination, include_books=False, ledg
 
 
 def restore(source, name, output, revision=None):
-    if not ALLOWED.fullmatch(name):
+    if not (ALLOWED.fullmatch(name) or PICTURE.fullmatch(name)):
         raise ValueError('Not a native file')
     dest = private(output)
     with closing(sqlite3.connect((private(source) / 'recovery.sqlite3').as_uri() + '?mode=ro', uri=True)) as conn:
