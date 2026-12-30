@@ -21,7 +21,7 @@ class AllRoutes(IdentityCase):
         super().setUp()
         self.windows, self.device = self.tablet.root, self.home / 'device'
         self.device.mkdir()
-        always = self.document_in(self.windows, 'pdf', pdf('always there'))
+        self.always = always = self.document_in(self.windows, 'pdf', pdf('always there'))
         os.utime(self.windows / f'{always}.pdf', (LATER, LATER))
         self.mirror, self.books, self.inbox = (self.home / name for name in ('mirror', 'books', 'inbox'))
         self.routes = Routes(self.windows, self.mirror, self.books, self.inbox, self.home / 'private' / 'originals.txt', self.library.database)
@@ -244,6 +244,7 @@ class AllRoutes(IdentityCase):
 
     def test_a_notebook_that_is_gone_from_the_tablet_goes_and_a_book_stays(self):
         book, first, second = self.document_in(self.device, 'pdf', pdf('a book')), *(self.document_in(self.device, 'notebook') for _ in range(2))
+        self.library.intake(book, 'known')
         self.over_usb()
         for name in (book, first):
             self.remove(name)
@@ -266,7 +267,39 @@ class AllRoutes(IdentityCase):
         self.over_usb()
         self.assertEqual([name for name in names if self.is_deleted(name)], [])
 
+    def test_only_a_book_that_the_library_has_outlives_the_tablet(self):
+        known, deleted, guide, refused = (self.document_in(self.device, 'pdf', pdf(name)) for name in ('known', 'deleted', 'guide', 'refused'))
+        item = self.library.book(pdf('deleted'))
+        self.library.intake(known, 'known')
+        self.library.intake(deleted, 'taken', item)
+        self.library.intake(refused, 'left_out')
+        self.assertEqual(self.routes.in_library(), {known, deleted})
+        self.library.trash(item)
+        self.over_usb()
+        for name in (known, deleted, guide, refused):
+            self.remove(name)
+        self.document_in(self.device, 'pdf', pdf('stays'), name=known)
+        self.over_usb()
+        self.assertEqual([self.is_deleted(name) for name in (known, deleted, guide, refused)], [False, True, True, True])
+
+    def test_a_great_loss_counts_when_it_is_still_so_half_a_day_later(self):
+        names = [self.document_in(self.device, 'notebook') for _ in range(9)]
+        self.over_usb()
+        for name in names[1:]:
+            self.remove(name)
+        self.over_usb()
+        self.assertEqual([self.is_deleted(name) for name in names], [False] * 9)
+        waiting = self.routes.read_waiting()
+        self.assertEqual(set(waiting), set(names[1:]))
+        self.document_in(self.device, 'notebook', name=names[1])
+        self.routes.absent.write_text(json.dumps({name: when - 13 * 3600 for name, when in waiting.items()}))
+        self.over_usb()
+        self.assertEqual([self.is_deleted(name) for name in names], [False, False] + [True] * 7)
+        self.over_usb()
+        self.assertEqual(self.routes.read_waiting(), {})
+
     def test_the_list_that_came_over_wifi_takes_a_notebook_away_and_an_old_list_does_not(self):
+        self.library.intake(self.always, 'known')
         first, second = (self.document_in(self.device, 'notebook') for _ in range(2))
         self.over_wifi()
         listing = self.inbox / 'documents.txt'
