@@ -19,7 +19,7 @@ NAME = "layers.sqlite3"
 APPLICATION, VERSION = 0x42504C31, 1
 FORMAT, TIED, LOOSE, FREE = 1, 2, 3, 4
 STEP = 8
-KEPT = ("pdf", "epub", "notebook")
+KEPT = ("pdf", "epub")
 AT_ONCE = 50
 SCHEMA = (
     "CREATE TABLE layers(revision TEXT PRIMARY KEY, owner TEXT NOT NULL, format INTEGER NOT NULL, data BLOB NOT NULL) WITHOUT ROWID",

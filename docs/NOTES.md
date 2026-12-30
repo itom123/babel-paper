@@ -217,7 +217,7 @@ The tablet makes its own pages from an EPUB, and other pages after each change o
 
 Before 30 December 2026 such a page was `partial`, so its handwriting was never read. A picture on a page of a PDF or an EPUB is read, but not shown yet. The tablet had none.
 
-A notebook that goes to the bin of the tablet stays, as a book does. Give `keep` the value `notebook` too.
+**Notebooks follow the tablet, books do not.** A notebook that goes to the bin, or a page that is deleted, leaves the search and the pages at the next run. If it comes back on the tablet, it comes back here. So `keep` names only `pdf` and `epub`. The files stay in the private recovery store.
 
 ## Typed text and the ink beside it
 

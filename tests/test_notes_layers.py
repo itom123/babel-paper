@@ -114,13 +114,25 @@ class Kept(NotesCase):
         self.renew()
         self.assertEqual((len(self.held()), len(self.sheets())), (2, 1))
 
-    def test_a_notebook_in_the_bin_of_the_tablet_stays(self):
-        name, _ = self.tablet.document("Notebook", MadePage().write("大"))
+    def test_a_notebook_in_the_bin_of_the_tablet_goes_and_comes_back_with_it(self):
+        name, _ = self.tablet.document("Notebook", MadePage().text("harbour"))
         self.scan()
         self.renew()
         self.tablet.describe(name, "Notebook", parent="trash")
         self.scan(keep=layers.KEPT)
-        self.assertEqual((self.renew()["removed"], len(self.sheets())), (0, 1))
+        self.assertEqual((self.renew()["removed"], self.sheets(), self.texts("harbour")), (1, [], []))
+        self.tablet.describe(name, "Notebook")
+        self.scan(keep=layers.KEPT)
+        self.assertEqual((self.renew()["made"], len(self.sheets()), self.texts("harbour")), (1, 1, ["harbour"]))
+
+    def test_a_page_that_was_deleted_on_the_tablet_goes(self):
+        name, pages = self.tablet.document("Notebook", MadePage().text("harbour"), MadePage().text("lantern"))
+        self.scan(keep=layers.KEPT)
+        self.renew()
+        self.tablet.order(name, pages, gone=(pages[1],))
+        self.tablet.describe(name, "Notebook")
+        self.scan(keep=layers.KEPT)
+        self.assertEqual((self.renew()["removed"], len(self.sheets()), self.texts("lantern")), (1, 1, []))
 
     def test_new_rules_for_the_rows_draw_the_pages_of_notebooks_again(self):
         self.addCleanup(typeset._pairs.clear)

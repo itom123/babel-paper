@@ -235,6 +235,50 @@ class AllRoutes(IdentityCase):
         self.assertEqual(((self.mirror / name / '1.rm').read_bytes(), json.loads((self.mirror / f'{name}.metadata').read_text())['visibleName']), (b'real ink', 'Made up'))
         self.assertEqual(self.routes.read_unsure(), (set(), {name}))
 
+    def is_deleted(self, name):
+        return bool(json.loads((self.mirror / f'{name}.metadata').read_text(encoding='utf-8')).get('deleted'))
+
+    def remove(self, name):
+        for path in self.device.glob(f'{name}.*'):
+            path.unlink()
+
+    def test_a_notebook_that_is_gone_from_the_tablet_goes_and_a_book_stays(self):
+        book, first, second = self.document_in(self.device, 'pdf', pdf('a book')), *(self.document_in(self.device, 'notebook') for _ in range(2))
+        self.over_usb()
+        for name in (book, first):
+            self.remove(name)
+        self.assertEqual(self.routes.notes(self.run_there)['usb']['gone'], 1)
+        self.assertEqual([self.is_deleted(name) for name in (book, first, second)], [False, True, False])
+        self.assertNotIn('gone', self.routes.notes(self.run_there)['usb'])
+        self.document_in(self.device, 'notebook', name=first)
+        self.over_usb()
+        self.assertFalse(self.is_deleted(first))
+
+    def test_an_empty_or_new_tablet_and_a_great_loss_take_no_notebook_away(self):
+        names = [self.document_in(self.device, 'notebook') for _ in range(9)]
+        self.over_usb()
+        for name in names:
+            self.remove(name)
+        self.over_usb()
+        self.document_in(self.device, 'notebook')
+        self.over_usb()
+        self.document_in(self.device, 'notebook', name=names[0])
+        self.over_usb()
+        self.assertEqual([name for name in names if self.is_deleted(name)], [])
+
+    def test_the_list_that_came_over_wifi_takes_a_notebook_away_and_an_old_list_does_not(self):
+        first, second = (self.document_in(self.device, 'notebook') for _ in range(2))
+        self.over_wifi()
+        listing = self.inbox / 'documents.txt'
+        listing.write_text(f'{second}\n../x\n')
+        os.utime(listing, (1, 1))
+        self.assertNotIn('gone', self.routes.notes(None)['wifi'])
+        os.utime(listing, (time.time() + 9, time.time() + 9))
+        self.assertEqual(self.routes.notes(None)['wifi']['gone'], 1)
+        self.assertEqual([self.is_deleted(name) for name in (first, second)], [True, False])
+        self.routes.notes(None)
+        self.assertTrue(self.is_deleted(first))
+
     def test_descriptions_that_cannot_be_true_stop_nothing(self):
         good = self.document_in(self.device, 'pdf', pdf('good'))
         notes = self.inbox / 'notes'
